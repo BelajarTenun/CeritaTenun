@@ -49,11 +49,11 @@
 
 <svg width="0" height="0" style="position:absolute">
   <defs>
-    <pattern id="jodati" width="60" height="60" patternUnits="userSpaceOnUse">
-      <rect width="60" height="60" fill="#7a2e26"/>
-      <path d="M30 3 57 30 30 57 3 30Z" fill="none" stroke="#d9ad4f" stroke-width="2.5"/>
-      <path d="M30 15 45 30 30 45 15 30Z" fill="#9c944e"/>
-      <path d="M30 24 36 30 30 36 24 30Z" fill="#efe4cf"/>
+    <pattern id="jodati" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="#1a1714"/>
+      <path d="M20 4 36 20 20 36 4 20Z" fill="none" stroke="#d9a520" stroke-width="3" stroke-dasharray="3 2"/>
+      <rect x="18" y="18" width="4" height="4" fill="#d9a520"/>
+      <path d="M36 20h4M0 20h4M20 0v4M20 36v4" stroke="#d9a520" stroke-width="3"/>
     </pattern>
     <g id="person"><circle cx="0" cy="-46" r="11" fill="#5b3a26"/><path d="M-16 0V-22q0-14 16-14t16 14V0Z" fill="currentColor"/></g>
     <radialGradient id="glow"><stop offset="0" stop-color="#fff6d8"/><stop offset=".4" stop-color="#d9ad4f" stop-opacity=".8"/><stop offset="1" stop-color="#d9ad4f" stop-opacity="0"/></radialGradient>
@@ -273,7 +273,7 @@ try { gl = initCloth(); } catch (e) { gl = null; }
 function makeTexture() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
   const x = c.getContext('2d');
-  x.fillStyle = '#7a2e26'; x.fillRect(0, 0, 512, 1024);
+  x.fillStyle = '#1a1714'; x.fillRect(0, 0, 512, 1024);
   const S = 96;
   for (let r = 0; r < 12; r++) for (let k = -1; k < 7; k++) {
     const px = 64 + k * S + (r % 2 ? S / 2 : 0), py = 40 + r * S * .9;
@@ -285,7 +285,22 @@ function makeTexture() {
   x.fillStyle = '#d9ad4f'; for (let y = 0; y < 1024; y += 24) { x.fillRect(12, y, 10, 12); x.fillRect(490, y, 10, 12); }
   for (let i = 0; i < 512; i += 2) { x.fillStyle = `rgba(0,0,0,${Math.random() * .08})`; x.fillRect(i, 0, 1, 1024); }
   x.fillStyle = '#d9ad4f'; for (let i = 0; i < 512; i += 9) x.fillRect(i, 990, 4, 34);
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  const im = new Image();
+  im.onload = () => {
+    // potong foto motif ke rasio kain lalu ulangi 2x ke bawah, beri tepi & rumbai
+    x.fillStyle = '#1a1714'; x.fillRect(0, 0, 512, 1024);
+    const sw = im.width * .75, sh = sw * 1.0;
+    x.drawImage(im, 0, 0, sw, sh, 20, 0, 472, 472);
+    x.drawImage(im, 0, 0, sw, sh, 20, 472, 472, 472);
+    x.drawImage(im, 0, 0, sw, sh * .2, 20, 944, 472, 80);
+    x.fillStyle = '#d9a520'; x.fillRect(0, 0, 20, 1024); x.fillRect(492, 0, 20, 1024);
+    x.fillStyle = '#1a1714'; for (let y = 0; y < 1024; y += 16) { x.fillRect(6, y, 8, 8); x.fillRect(498, y, 8, 8); }
+    x.fillStyle = '#d9a520'; for (let i = 0; i < 512; i += 8) x.fillRect(i, 996, 3, 28);
+    t.needsUpdate = true;
+  };
+  im.src = 'img/jodati.jpg';
+  return t;
 }
 
 function initCloth() {
@@ -296,7 +311,8 @@ function initCloth() {
   const cam = new THREE.PerspectiveCamera(45, 1, .1, 50); cam.position.set(0, 0, 7);
   const W = 2.4, H = 4.2;
   const geo = new THREE.PlaneGeometry(W, H, 48, 140);
-  const uni = {uTex: {value: makeTexture()}, uRoll: {value: 0}, uTime: {value: 0}, uWind: {value: .3}, uR: {value: .14}};
+  const tex = makeTexture();
+  const uni = {uTex: {value: tex}, uRoll: {value: 0}, uTime: {value: 0}, uWind: {value: .3}, uR: {value: .14}};
   const mat = new THREE.ShaderMaterial({
     uniforms: uni, side: THREE.DoubleSide, transparent: true,
     vertexShader: `

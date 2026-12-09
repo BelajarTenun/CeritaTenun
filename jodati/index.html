@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motif Jodati · Puta Dino Kayangan</title>
+<style>
+  :root{
+    --bg:#1f1a14; --cream:#efe4cf; --olive:#9c944e; --maroon:#7a2e26;
+    --gold:#d4a84a; --ink:#2b2219;
+    --fabric-w:min(88vw,460px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;overflow-x:hidden}
+
+  /* ---- Kain yang memanjang ---- */
+  .loom{position:relative;width:var(--fabric-w);margin:0 auto}
+  .roll{position:sticky;top:0;z-index:5;height:34px;border-radius:17px;
+    background:linear-gradient(#5a3a22,#8b5e34 45%,#4a2f1b);box-shadow:0 6px 14px #0008}
+  .fabric{position:absolute;top:17px;left:0;right:0;height:0;overflow:hidden;
+    background-color:var(--maroon);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 4 76 40 40 76 4 40Z' fill='none' stroke='%23d4a84a' stroke-width='3'/%3E%3Cpath d='M40 20 60 40 40 60 20 40Z' fill='%239c944e'/%3E%3Cpath d='M40 32 48 40 40 48 32 40Z' fill='%23efe4cf'/%3E%3Cpath d='M0 0h6v6H0zM74 0h6v6h-6zM0 74h6v6H0zM74 74h6v6h-6z' fill='%23d4a84a'/%3E%3C/svg%3E"),
+      repeating-linear-gradient(90deg,#0000 0 3px,#0002 3px 4px);
+    border-left:14px solid var(--olive);border-right:14px solid var(--olive);
+    box-shadow:inset 0 0 40px #0007;transition:height .12s linear}
+  .fabric::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;
+    background:repeating-linear-gradient(90deg,var(--gold) 0 3px,#0000 3px 9px)}
+
+  /* ---- Panel cerita ---- */
+  .story{position:relative;z-index:2;padding:16vh 0 30vh}
+  .panel{margin:0 18px 42vh;padding:26px 22px;background:var(--cream);border:3px solid var(--ink);
+    border-radius:6px;box-shadow:6px 6px 0 var(--ink);
+    opacity:0;transform:translateY(60px) scale(.96);transition:opacity .7s ease,transform .7s ease}
+  .panel.show{opacity:1;transform:none}
+  .panel.narrasi{background:var(--ink);color:var(--cream);border-color:var(--gold);box-shadow:6px 6px 0 var(--gold)}
+  .tag{display:inline-block;font:600 11px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;
+    background:var(--olive);color:#fff;padding:6px 10px;border-radius:20px;margin-bottom:14px}
+  h1{font:800 clamp(40px,12vw,64px)/.95 system-ui,sans-serif;color:var(--olive);letter-spacing:-.02em}
+  h2{font:700 24px/1.2 system-ui,sans-serif;margin-bottom:10px}
+  p{font-size:17px;line-height:1.6}
+  p+p{margin-top:10px}
+  em{color:var(--maroon);font-style:italic}
+  .narrasi em{color:var(--gold)}
+  .bubble{position:relative;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:14px 16px;margin-top:14px;font-size:16px}
+  .bubble::after{content:"";position:absolute;left:28px;bottom:-12px;border:10px solid transparent;border-top-color:var(--ink);border-bottom:0}
+  .icon{font-size:44px;line-height:1;margin-bottom:10px}
+  .hint{text-align:center;color:var(--cream);font:13px system-ui,sans-serif;opacity:.8;margin-top:18px;animation:bob 1.6s infinite}
+  @keyframes bob{50%{transform:translateY(6px)}}
+  .progress{position:fixed;right:10px;top:50%;transform:translateY(-50%);width:4px;height:40vh;background:#fff2;border-radius:2px;z-index:9}
+  .progress i{display:block;width:100%;height:0;background:var(--gold);border-radius:2px}
+  footer{text-align:center;color:var(--cream);font:13px system-ui,sans-serif;padding:0 20px 60px;opacity:.7}
+  @media (prefers-reduced-motion:reduce){.panel{transition:none;opacity:1;transform:none}.hint{animation:none}}
+</style>
+</head>
+<body>
+<div class="progress"><i id="bar"></i></div>
+
+<div class="loom">
+  <div class="roll"></div>
+  <div class="fabric" id="fabric"></div>
+
+  <main class="story">
+    <section class="panel show">
+      <span class="tag">Puta Dino Kayangan</span>
+      <h1>MOTIF<br>JODATI</h1>
+      <p style="margin-top:14px">Tenun Tidore · kisah tentang ketulusan hati</p>
+      <p class="hint">↓ geser perlahan untuk membuka kain ↓</p>
+    </section>
+
+    <section class="panel narrasi">
+      <p>Di Tidore, ada satu kata yang dijaga turun-temurun…</p>
+      <p style="font-size:30px;margin-top:12px"><em>"Jodati."</em></p>
+    </section>
+
+    <section class="panel">
+      <span class="tag">Bab 1 · Makna</span>
+      <h2>Ketulusan hati</h2>
+      <p>Secara harfiah dan kultural, <em>Jodati</em> berarti ketulusan hati: <em>lo'e so'a</em>, keikhlasan yang mendalam dalam bertindak.</p>
+      <div class="bubble">“Kerjakan dengan niat yang bersih, tanpa pamrih.”</div>
+    </section>
+
+    <section class="panel narrasi">
+      <p>Filosofi ini lahir dari keseharian masyarakat Tidore: setiap pekerjaan, penyambutan tamu, gotong royong, hingga pengabdian sosial selalu dilandasi niat yang bersih.</p>
+    </section>
+
+    <section class="panel">
+      <span class="tag">Bab 2 · Simbol</span>
+      <div class="icon">🤲</div>
+      <h2>Bareo Se Tabe</h2>
+      <p>Ketulusan dalam tindakan. Motif ini melambangkan keteguhan jiwa yang bersih. Dalam adat Tidore, setiap perbuatan baik harus terpancar dari kejernihan hati.</p>
+    </section>
+
+    <section class="panel">
+      <span class="tag">Bab 2 · Simbol</span>
+      <div class="icon">◆</div>
+      <h2>Keharmonisan sosial</h2>
+      <p>Pola geometris dan stilasi alam pada Jodati menggambarkan ikatan emosional dan spiritual antarwarga yang saling menjaga dan hidup dalam kekeluargaan yang erat.</p>
+    </section>
+
+    <section class="panel">
+      <span class="tag">Bab 2 · Simbol</span>
+      <div class="icon">🧵</div>
+      <h2>Warisan yang hidup</h2>
+      <p>Motif ini bukan sekadar hiasan. Ia adalah pengingat moral bagi generasi penerus agar teguh memegang kejujuran dan keikhlasan.</p>
+    </section>
+
+    <section class="panel narrasi">
+      <p>Dan ketulusan itu masih bisa kita lihat hari ini…</p>
+    </section>
+
+    <section class="panel">
+      <span class="tag">Bab 3 · Mona</span>
+      <div class="icon">🏠</div>
+      <h2>Penyambutan tamu</h2>
+      <p>Pendatang diterima dengan hangat, diberi tempat dan hidangan terbaik, tanpa mengharap balasan.</p>
+    </section>
+
+    <section class="panel">
+      <span class="tag">Bab 3 · Haro</span>
+      <div class="icon">🤝</div>
+      <h2>Gotong royong</h2>
+      <p>Membangun rumah adat, menyiapkan hajatan kampung, membersihkan lingkungan: semuanya digerakkan oleh solidaritas.</p>
+    </section>
+
+    <section class="panel">
+      <span class="tag">Bab 3 · Ketahanan Budaya</span>
+      <div class="icon">🪡</div>
+      <h2>Tangan para penenun</h2>
+      <p>Para perajin merawat tenun leluhur dengan kesabaran tinggi, walaupun prosesnya panjang dan penuh tantangan.</p>
+    </section>
+
+    <section class="panel narrasi">
+      <span class="tag">Kain ini milikmu</span>
+      <h2 style="color:var(--gold)">Kini Jodati ada di tanganmu.</h2>
+      <p>Kenakan dengan bangga, dan bawa ketulusan hati Tidore ke mana pun kamu melangkah.</p>
+    </section>
+  </main>
+</div>
+
+<footer>© Puta Dino Kayangan · Tenun Tidore</footer>
+
+<script>
+  // Munculkan panel saat masuk layar
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) e.target.classList.add('show');
+  }), {threshold: .25});
+  document.querySelectorAll('.panel').forEach(p => io.observe(p));
+
+  // Kain "terbuka" mengikuti scroll
+  const fabric = document.getElementById('fabric'), bar = document.getElementById('bar');
+  function unroll(){
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const y = scrollY;
+    fabric.style.height = Math.min(y + innerHeight * .9, document.querySelector('.story').offsetHeight) + 'px';
+    bar.style.height = (max > 0 ? y / max * 100 : 0) + '%';
+  }
+  addEventListener('scroll', unroll, {passive:true});
+  addEventListener('resize', unroll);
+  unroll();
+</script>
+</body>
+</html>

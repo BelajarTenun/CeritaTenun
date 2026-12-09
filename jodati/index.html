@@ -4,161 +4,294 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Motif Jodati · Puta Dino Kayangan</title>
-<meta name="claude:search" content="Cerita bergulir bergaya webtoon tentang Motif Jodati, tenun Tidore. Pembaca menggeser layar ke bawah dan kain tenun ikut terbentang sementara panel cerita tentang makna ketulusan hati muncul satu per satu. Scrollytelling, kain tenun, cerita motif.">
+<meta name="claude:search" content="Cerita animasi bergaya webtoon tentang Motif Jodati, tenun Tidore. Saat layar digeser, adegan ilustrasi bergerak: pulau Tidore muncul dari laut, benang membentuk hati lalu motif, tamu disambut, warga gotong royong, dan penenun menenun kain. Scrollytelling animasi, kain tenun.">
 <style>
-  :root{
-    --bg:#1f1a14; --cream:#efe4cf; --olive:#9c944e; --maroon:#7a2e26;
-    --gold:#d4a84a; --ink:#2b2219;
-    --fabric-w:min(88vw,460px);
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;overflow-x:hidden}
-
-  /* ---- Kain yang memanjang ---- */
-  .loom{position:relative;width:var(--fabric-w);margin:0 auto}
-  .roll{position:sticky;top:0;z-index:5;height:34px;border-radius:17px;
-    background:linear-gradient(#5a3a22,#8b5e34 45%,#4a2f1b);box-shadow:0 6px 14px #0008}
-  .fabric{position:absolute;top:17px;left:0;right:0;height:0;overflow:hidden;
-    background-color:var(--maroon);
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 4 76 40 40 76 4 40Z' fill='none' stroke='%23d4a84a' stroke-width='3'/%3E%3Cpath d='M40 20 60 40 40 60 20 40Z' fill='%239c944e'/%3E%3Cpath d='M40 32 48 40 40 48 32 40Z' fill='%23efe4cf'/%3E%3Cpath d='M0 0h6v6H0zM74 0h6v6h-6zM0 74h6v6H0zM74 74h6v6h-6z' fill='%23d4a84a'/%3E%3C/svg%3E"),
-      repeating-linear-gradient(90deg,#0000 0 3px,#0002 3px 4px);
-    border-left:14px solid var(--olive);border-right:14px solid var(--olive);
-    box-shadow:inset 0 0 40px #0007;transition:height .12s linear}
-  .fabric::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;
-    background:repeating-linear-gradient(90deg,var(--gold) 0 3px,#0000 3px 9px)}
-
-  /* ---- Panel cerita ---- */
-  .story{position:relative;z-index:2;padding:16vh 0 30vh}
-  .panel{margin:0 18px 42vh;padding:26px 22px;background:var(--cream);border:3px solid var(--ink);
-    border-radius:6px;box-shadow:6px 6px 0 var(--ink);
-    opacity:0;transform:translateY(60px) scale(.96);transition:opacity .7s ease,transform .7s ease}
-  .panel.show{opacity:1;transform:none}
-  .panel.narrasi{background:var(--ink);color:var(--cream);border-color:var(--gold);box-shadow:6px 6px 0 var(--gold)}
-  .tag{display:inline-block;font:600 11px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;
-    background:var(--olive);color:#fff;padding:6px 10px;border-radius:20px;margin-bottom:14px}
-  h1{font:800 clamp(40px,12vw,64px)/.95 system-ui,sans-serif;color:var(--olive);letter-spacing:-.02em}
-  h2{font:700 24px/1.2 system-ui,sans-serif;margin-bottom:10px}
-  p{font-size:17px;line-height:1.6}
-  p+p{margin-top:10px}
-  em{color:var(--maroon);font-style:italic}
-  .narrasi em{color:var(--gold)}
-  .bubble{position:relative;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:14px 16px;margin-top:14px;font-size:16px}
-  .bubble::after{content:"";position:absolute;left:28px;bottom:-12px;border:10px solid transparent;border-top-color:var(--ink);border-bottom:0}
-  .icon{font-size:44px;line-height:1;margin-bottom:10px}
-  .hint{text-align:center;color:var(--cream);font:13px system-ui,sans-serif;opacity:.8;margin-top:18px;animation:bob 1.6s infinite}
-  @keyframes bob{50%{transform:translateY(6px)}}
-  .progress{position:fixed;right:10px;top:50%;transform:translateY(-50%);width:4px;height:40vh;background:#fff2;border-radius:2px;z-index:9}
-  .progress i{display:block;width:100%;height:0;background:var(--gold);border-radius:2px}
-  footer{text-align:center;color:var(--cream);font:13px system-ui,sans-serif;padding:0 20px 60px;opacity:.7}
-  @media (prefers-reduced-motion:reduce){.panel{transition:none;opacity:1;transform:none}.hint{animation:none}}
+  /* VOICE: hangat, khidmat, seperti dongeng ibu sebelum tidur
+     IDEA: gulungan kain tenun yang dibuka, tiap bagian kain satu adegan
+     PICTURE: adegan SVG penuh layar yang bergerak mengikuti jari
+     COLOUR: marun tenun, zaitun Puta Dino, emas benang, langit laut Tidore
+     TYPE: Fraunces untuk narasi, Montserrat tebal untuk judul (seperti kartu QR) */
+  :root{--bg:#1d1712;--cream:#efe4cf;--olive:#9c944e;--maroon:#7a2e26;--gold:#d9ad4f;--ink:#241c15}
+  *{box-sizing:border-box;margin:0;padding:0;min-width:0}
+  body{background:var(--bg);color:var(--cream);font:17px/1.6 "Fraunces",Georgia,serif;overflow-x:clip}
+  .scene{position:relative;height:260vh}
+  .scene.short{height:200vh}
+  .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;place-items:center}
+  .stage svg{position:absolute;inset:0;width:100%;height:100%}
+  .cap{position:absolute;left:50%;bottom:max(5vh,24px);transform:translateX(-50%);width:min(90vw,460px);
+    background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:8px;box-shadow:5px 5px 0 var(--ink);
+    padding:16px 18px;opacity:0;transition:opacity .5s,transform .5s}
+  .cap.on{opacity:1}
+  .cap b{display:block;font:800 13px/1.2 "Montserrat",system-ui,sans-serif;color:var(--olive);margin-bottom:6px}
+  .cap.dark{background:var(--ink);color:var(--cream);border-color:var(--gold);box-shadow:5px 5px 0 var(--gold)}
+  .cap em{color:var(--maroon)} .cap.dark em{color:var(--gold)}
+  .title{position:absolute;top:12vh;width:100%;text-align:center;font:800 clamp(44px,13vw,80px)/.95 "Montserrat",system-ui,sans-serif;color:var(--olive);text-shadow:0 3px 0 #0006}
+  .title small{display:block;font:500 15px/1 "Montserrat",system-ui,sans-serif;color:var(--cream);margin-bottom:14px}
+  .hint{position:absolute;bottom:5vh;width:100%;text-align:center;font:14px system-ui,sans-serif;opacity:.8;animation:bob 1.5s infinite}
+  @keyframes bob{50%{transform:translateY(7px)}}
+  .bar{position:fixed;left:0;top:0;height:4px;background:var(--gold);width:0;z-index:9}
+  @media (prefers-reduced-motion:reduce){.hint{animation:none}}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Montserrat:wght@500;800&display=swap">
 </head>
 <body>
-<div class="progress"><i id="bar"></i></div>
+<div class="bar" id="bar"></div>
 
-<div class="loom">
-  <div class="roll"></div>
-  <div class="fabric" id="fabric"></div>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <pattern id="jodati" width="60" height="60" patternUnits="userSpaceOnUse">
+      <rect width="60" height="60" fill="#7a2e26"/>
+      <path d="M30 3 57 30 30 57 3 30Z" fill="none" stroke="#d9ad4f" stroke-width="2.5"/>
+      <path d="M30 15 45 30 30 45 15 30Z" fill="#9c944e"/>
+      <path d="M30 24 36 30 30 36 24 30Z" fill="#efe4cf"/>
+      <path d="M0 0h5v5H0zM55 0h5v5h-5zM0 55h5v5H0zM55 55h5v5h-5z" fill="#d9ad4f"/>
+    </pattern>
+    <g id="person"><circle cx="0" cy="-46" r="11" fill="#5b3a26"/><path d="M-16 0V-22q0-14 16-14t16 14V0Z" fill="currentColor"/></g>
+    <radialGradient id="glow"><stop offset="0" stop-color="#fff6d8"/><stop offset=".4" stop-color="#d9ad4f" stop-opacity=".8"/><stop offset="1" stop-color="#d9ad4f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3d5c"/><stop offset=".6" stop-color="#e08a4a"/><stop offset="1" stop-color="#f4c77a"/></linearGradient>
+  </defs>
+</svg>
 
-  <main class="story">
-    <section class="panel show">
-      <span class="tag">Puta Dino Kayangan</span>
-      <h1>MOTIF<br>JODATI</h1>
-      <p style="margin-top:14px">Tenun Tidore · kisah tentang ketulusan hati</p>
-      <p class="hint">↓ geser perlahan untuk membuka kain ↓</p>
-    </section>
+<!-- 0. Kain terbuka -->
+<section class="scene short" data-s="open"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMin slice">
+    <rect id="o-cloth" x="70" y="40" width="260" height="0" fill="url(#jodati)"/>
+    <rect id="o-fringe" x="70" y="40" width="260" height="14" fill="#d9ad4f" opacity=".0"/>
+    <rect x="55" y="22" width="290" height="36" rx="18" fill="#8b5e34"/>
+    <rect x="55" y="22" width="290" height="12" rx="6" fill="#a87545"/>
+  </svg>
+  <div class="title" id="o-title"><small>puta dino kayangan</small>MOTIF<br>JODATI</div>
+  <div class="hint">↓ geser pelan-pelan ↓</div>
+</div></section>
 
-    <section class="panel narrasi">
-      <p>Di Tidore, ada satu kata yang dijaga turun-temurun…</p>
-      <p style="font-size:30px;margin-top:12px"><em>"Jodati."</em></p>
-    </section>
+<!-- 1. Pulau Tidore -->
+<section class="scene" data-s="island"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="url(#sky)"/>
+    <circle id="i-sun" cx="300" cy="520" r="46" fill="#fff0c2"/>
+    <g id="i-isle"><path d="M40 560 150 360q50-40 100 0l110 200Z" fill="#3f5a3a"/><path d="M150 360q50-40 100 0l-20 40q-30-20-60 0Z" fill="#2c4029"/><path d="M90 560q40-60 90-40t120 40Z" fill="#567a4b"/></g>
+    <rect y="540" width="400" height="260" fill="#1e5a7a"/>
+    <g id="i-waves" fill="none" stroke="#7fc1d8" stroke-width="3" stroke-linecap="round">
+      <path d="M-40 580q20-10 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0"/>
+      <path d="M-40 640q20-10 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0" opacity=".6"/>
+    </g>
+    <g id="i-boat"><path d="M-30 0h60l-10 14h-40Z" fill="#5b3a26"/><path d="M0 0V-50L26 -6Z" fill="#efe4cf"/></g>
+  </svg>
+  <div class="cap dark"><b>Tidore, Maluku Utara</b>Di pulau ini ada satu kata yang dijaga turun-temurun: <em>"Jodati."</em></div>
+</div></section>
 
-    <section class="panel">
-      <span class="tag">Bab 1 · Makna</span>
-      <h2>Ketulusan hati</h2>
-      <p>Secara harfiah dan kultural, <em>Jodati</em> berarti ketulusan hati: <em>lo'e so'a</em>, keikhlasan yang mendalam dalam bertindak.</p>
-      <div class="bubble">“Kerjakan dengan niat yang bersih, tanpa pamrih.”</div>
-    </section>
+<!-- 2. Benang jadi hati jadi motif -->
+<section class="scene" data-s="heart"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="#241c15"/>
+    <circle cx="200" cy="330" r="170" fill="url(#glow)" id="h-glow" opacity="0"/>
+    <path id="h-heart" d="M200 440C120 380 90 330 110 290s80-40 90 10c10-50 70-50 90-10s-10 90-90 150Z" fill="none" stroke="#d9ad4f" stroke-width="6" stroke-linecap="round"/>
+    <g id="h-motif" opacity="0" transform="translate(200 330)">
+      <path d="M0-120 120 0 0 120-120 0Z" fill="none" stroke="#d9ad4f" stroke-width="6"/>
+      <path d="M0-75 75 0 0 75-75 0Z" fill="#9c944e"/>
+      <path d="M0-32 32 0 0 32-32 0Z" fill="#efe4cf"/>
+    </g>
+  </svg>
+  <div class="cap"><b>Bab 1 · Makna</b><em>Jodati</em> berarti ketulusan hati, <em>lo'e so'a</em>. Dari hati yang tulus, lahirlah motifnya.</div>
+</div></section>
 
-    <section class="panel narrasi">
-      <p>Filosofi ini lahir dari keseharian masyarakat Tidore: setiap pekerjaan, penyambutan tamu, gotong royong, hingga pengabdian sosial selalu dilandasi niat yang bersih.</p>
-    </section>
+<!-- 3. Tangan memberi cahaya -->
+<section class="scene" data-s="hands"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="#2e2219"/>
+    <circle id="t-light" cx="200" cy="360" r="120" fill="url(#glow)" opacity="0"/>
+    <g id="t-hands" fill="#b07a4e">
+      <path d="M200 470q-40 0-80-30l-30-60q-6-14 6-18t20 10l20 30q10-40 30-40h34Z"/>
+      <path d="M200 470q40 0 80-30l30-60q6-14-6-18t-20 10l-20 30q-10-40-30-40h-34Z"/>
+      <path d="M130 470h140v330H130Z" fill="#7a2e26"/>
+    </g>
+  </svg>
+  <div class="cap"><b>Bab 2 · Bareo Se Tabe</b>Ketulusan dalam tindakan: setiap perbuatan baik harus terpancar dari hati yang jernih, tanpa pamrih.</div>
+</div></section>
 
-    <section class="panel">
-      <span class="tag">Bab 2 · Simbol</span>
-      <div class="icon">🤲</div>
-      <h2>Bareo Se Tabe</h2>
-      <p>Ketulusan dalam tindakan. Motif ini melambangkan keteguhan jiwa yang bersih. Dalam adat Tidore, setiap perbuatan baik harus terpancar dari kejernihan hati.</p>
-    </section>
+<!-- 4. Harmoni, benang menyatukan warga -->
+<section class="scene" data-s="harmony"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="#efe4cf"/>
+    <g id="m-lines" stroke="#7a2e26" stroke-width="3" fill="none"></g>
+    <g id="m-people"></g>
+  </svg>
+  <div class="cap dark"><b>Bab 2 · Keharmonisan Sosial</b>Garis-garis motif adalah benang yang mengikat warga: saling menjaga, hidup dalam kekeluargaan yang erat.</div>
+</div></section>
 
-    <section class="panel">
-      <span class="tag">Bab 2 · Simbol</span>
-      <div class="icon">◆</div>
-      <h2>Keharmonisan sosial</h2>
-      <p>Pola geometris dan stilasi alam pada Jodati menggambarkan ikatan emosional dan spiritual antarwarga yang saling menjaga dan hidup dalam kekeluargaan yang erat.</p>
-    </section>
+<!-- 5. Mona, menyambut tamu -->
+<section class="scene" data-s="mona"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="#f4c77a"/>
+    <rect y="520" width="400" height="280" fill="#8a6a3c"/>
+    <g transform="translate(210 300)">
+      <path d="M-20 90 90 0l110 90Z" fill="#7a2e26"/>
+      <rect x="0" y="90" width="180" height="130" fill="#c9a06a"/>
+      <rect id="n-door" x="70" y="140" width="40" height="80" fill="#5b3a26"/>
+      <rect id="n-doorlight" x="70" y="140" width="40" height="80" fill="#fff0c2" opacity="0"/>
+    </g>
+    <use href="#person" id="n-host" x="300" y="520" style="color:#9c944e" opacity="0"/>
+    <use href="#person" id="n-guest" x="-40" y="520" style="color:#2a3d5c"/>
+    <g id="n-plate" opacity="0"><ellipse cx="0" cy="0" rx="22" ry="6" fill="#efe4cf"/><circle cx="-6" cy="-6" r="7" fill="#e08a4a"/><circle cx="7" cy="-5" r="6" fill="#567a4b"/></g>
+  </svg>
+  <div class="cap"><b>Bab 3 · Mona</b>Tamu disambut dengan hangat, diberi tempat dan hidangan terbaik, tanpa mengharap balasan.</div>
+</div></section>
 
-    <section class="panel">
-      <span class="tag">Bab 2 · Simbol</span>
-      <div class="icon">🧵</div>
-      <h2>Warisan yang hidup</h2>
-      <p>Motif ini bukan sekadar hiasan. Ia adalah pengingat moral bagi generasi penerus agar teguh memegang kejujuran dan keikhlasan.</p>
-    </section>
+<!-- 6. Haro, gotong royong -->
+<section class="scene" data-s="haro"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="#bcd6d0"/>
+    <rect y="540" width="400" height="260" fill="#6f8a4f"/>
+    <rect x="110" y="400" width="180" height="140" fill="#c9a06a"/>
+    <rect x="110" y="400" width="10" height="140" fill="#8b5e34"/><rect x="280" y="400" width="10" height="140" fill="#8b5e34"/>
+    <g id="r-roof"><path d="M90 400 200 300l110 100Z" fill="#7a2e26"/></g>
+    <g id="r-crew"></g>
+  </svg>
+  <div class="cap dark"><b>Bab 3 · Haro</b>Membangun rumah adat, menyiapkan hajatan kampung: semua dikerjakan bersama, karena solidaritas.</div>
+</div></section>
 
-    <section class="panel narrasi">
-      <p>Dan ketulusan itu masih bisa kita lihat hari ini…</p>
-    </section>
+<!-- 7. Menenun -->
+<section class="scene" data-s="weave"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="#3a2a1e"/>
+    <rect x="60" y="180" width="280" height="14" fill="#8b5e34"/>
+    <rect x="60" y="560" width="280" height="14" fill="#8b5e34"/>
+    <g id="w-warp" stroke="#efe4cf" stroke-width="1.5" opacity=".7"></g>
+    <rect id="w-cloth" x="80" y="560" width="240" height="0" fill="url(#jodati)"/>
+    <g id="w-shuttle"><rect x="-24" y="-6" width="48" height="12" rx="6" fill="#d9ad4f"/><line x1="-34" y1="0" x2="-24" y2="0" stroke="#d9ad4f" stroke-width="2"/></g>
+    <use href="#person" x="200" y="740" style="color:#7a2e26"/>
+  </svg>
+  <div class="cap"><b>Bab 3 · Ketahanan Budaya</b>Helai demi helai, para penenun merawat warisan leluhur dengan kesabaran, walau prosesnya panjang.</div>
+</div></section>
 
-    <section class="panel">
-      <span class="tag">Bab 3 · Mona</span>
-      <div class="icon">🏠</div>
-      <h2>Penyambutan tamu</h2>
-      <p>Pendatang diterima dengan hangat, diberi tempat dan hidangan terbaik, tanpa mengharap balasan.</p>
-    </section>
-
-    <section class="panel">
-      <span class="tag">Bab 3 · Haro</span>
-      <div class="icon">🤝</div>
-      <h2>Gotong royong</h2>
-      <p>Membangun rumah adat, menyiapkan hajatan kampung, membersihkan lingkungan: semuanya digerakkan oleh solidaritas.</p>
-    </section>
-
-    <section class="panel">
-      <span class="tag">Bab 3 · Ketahanan Budaya</span>
-      <div class="icon">🪡</div>
-      <h2>Tangan para penenun</h2>
-      <p>Para perajin merawat tenun leluhur dengan kesabaran tinggi, walaupun prosesnya panjang dan penuh tantangan.</p>
-    </section>
-
-    <section class="panel narrasi">
-      <span class="tag">Kain ini milikmu</span>
-      <h2 style="color:var(--gold)">Kini Jodati ada di tanganmu.</h2>
-      <p>Kenakan dengan bangga, dan bawa ketulusan hati Tidore ke mana pun kamu melangkah.</p>
-    </section>
-  </main>
-</div>
-
-<footer>© Puta Dino Kayangan · Tenun Tidore</footer>
+<!-- 8. Penutup -->
+<section class="scene short" data-s="end"><div class="stage">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="800" fill="#1d1712"/>
+    <circle cx="200" cy="330" r="220" fill="url(#glow)" id="e-glow" opacity="0"/>
+    <g id="e-cloth"><rect x="110" y="120" width="180" height="420" fill="url(#jodati)"/><rect x="110" y="530" width="180" height="16" fill="#d9ad4f"/></g>
+  </svg>
+  <div class="cap dark"><b>Kain ini milikmu</b>Kini <em>Jodati</em> ada di tanganmu. Kenakan dengan bangga, dan bawa ketulusan hati Tidore ke mana pun kamu melangkah.</div>
+</div></section>
 
 <script>
-  // Munculkan panel saat masuk layar
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) e.target.classList.add('show');
-  }), {threshold: .25});
-  document.querySelectorAll('.panel').forEach(p => io.observe(p));
+{
+const $ = id => document.getElementById(id);
+const cl = v => Math.max(0, Math.min(1, v));
+const seg = (p, a, b) => cl((p - a) / (b - a));
+const ease = t => t < .5 ? 2*t*t : 1 - (-2*t + 2)**2 / 2;
+const NS = 'http://www.w3.org/2000/svg';
 
-  // Kain "terbuka" mengikuti scroll
-  const fabric = document.getElementById('fabric'), bar = document.getElementById('bar');
-  function unroll(){
-    const max = document.documentElement.scrollHeight - innerHeight;
-    const y = scrollY;
-    fabric.style.height = Math.min(y + innerHeight * .9, document.querySelector('.story').offsetHeight) + 'px';
-    bar.style.height = (max > 0 ? y / max * 100 : 0) + '%';
+// Orang-orang yang bergandengan (adegan harmoni)
+const ppl = [], cx = 200, cy = 330, R = 130;
+for (let i = 0; i < 6; i++) {
+  const a = i / 6 * Math.PI * 2 - Math.PI / 2;
+  ppl.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R + 30]);
+}
+$('m-people').innerHTML = ppl.map((q, i) =>
+  `<use href="#person" x="${q[0]}" y="${q[1]}" style="color:${['#7a2e26','#9c944e','#2a3d5c'][i%3]}" opacity="0"/>`).join('');
+const pairs = [];
+for (let i = 0; i < 6; i++) pairs.push([i, (i + 1) % 6]);
+for (let i = 0; i < 3; i++) pairs.push([i, i + 3]);
+$('m-lines').innerHTML = pairs.map(([a, b]) => {
+  const [x1, y1] = ppl[a], [x2, y2] = ppl[b];
+  return `<line x1="${x1}" y1="${y1-30}" x2="${x2}" y2="${y2-30}"/>`;
+}).join('');
+const mLines = [...$('m-lines').children], mPeople = [...$('m-people').children];
+mLines.forEach(l => { const L = l.getTotalLength ? l.getTotalLength() : 300; l.style.strokeDasharray = L; l.style.strokeDashoffset = L; l.dataset.L = L; });
+
+// Tim pengangkat atap
+$('r-crew').innerHTML = [80, 150, 250, 320].map((x, i) =>
+  `<use href="#person" x="${x}" y="600" style="color:${['#7a2e26','#2a3d5c','#9c944e','#5b3a26'][i]}"/>`).join('');
+
+// Benang lungsin
+$('w-warp').innerHTML = Array.from({length: 25}, (_, i) => `<line x1="${80 + i*10}" y1="194" x2="${80 + i*10}" y2="560"/>`).join('');
+
+const heart = $('h-heart'), HL = heart.getTotalLength();
+heart.style.strokeDasharray = HL;
+
+const scenes = {
+  open(p) {
+    const t = ease(seg(p, 0, .8));
+    $('o-cloth').setAttribute('height', 40 + t * 720);
+    $('o-title').style.opacity = 1 - seg(p, .55, .9);
+  },
+  island(p) {
+    $('i-isle').setAttribute('transform', `translate(0 ${(1 - ease(seg(p, 0, .45))) * 260})`);
+    $('i-sun').setAttribute('cy', 520 - ease(seg(p, .1, .6)) * 330);
+    $('i-waves').setAttribute('transform', `translate(${-(p * 160) % 40} 0)`);
+    $('i-boat').setAttribute('transform', `translate(${-40 + seg(p, .3, 1) * 480} 590)`);
+  },
+  heart(p) {
+    heart.style.strokeDashoffset = HL * (1 - ease(seg(p, 0, .45)));
+    heart.style.opacity = 1 - seg(p, .55, .7);
+    const m = ease(seg(p, .55, .85));
+    $('h-motif').setAttribute('opacity', m);
+    $('h-motif').setAttribute('transform', `translate(200 330) rotate(${(1 - m) * -90}) scale(${.4 + m * .6})`);
+    $('h-glow').setAttribute('opacity', seg(p, .7, 1));
+  },
+  hands(p) {
+    $('t-hands').setAttribute('transform', `translate(0 ${(1 - ease(seg(p, 0, .4))) * 400})`);
+    const g = ease(seg(p, .4, .8));
+    $('t-light').setAttribute('opacity', g);
+    $('t-light').setAttribute('r', 40 + g * 130);
+    $('t-light').setAttribute('cy', 360 - seg(p, .8, 1) * 80);
+  },
+  harmony(p) {
+    mPeople.forEach((u, i) => u.setAttribute('opacity', seg(p, i * .05, i * .05 + .1)));
+    mLines.forEach((l, i) => { const a = .3 + i * .05; l.style.strokeDashoffset = l.dataset.L * (1 - seg(p, a, a + .12)); });
+  },
+  mona(p) {
+    const w = ease(seg(p, 0, .45));
+    $('n-guest').setAttribute('x', -40 + w * 220);
+    $('n-doorlight').setAttribute('opacity', seg(p, .35, .55));
+    $('n-host').setAttribute('opacity', seg(p, .45, .6));
+    $('n-host').setAttribute('x', 300 - ease(seg(p, .45, .65)) * 70);
+    const f = ease(seg(p, .65, .9));
+    $('n-plate').setAttribute('opacity', f);
+    $('n-plate').setAttribute('transform', `translate(${230 - f * 25} ${470 - f * 10})`);
+  },
+  haro(p) {
+    const up = ease(seg(p, 0, .35)), down = ease(seg(p, .45, .85));
+    $('r-roof').setAttribute('transform', `translate(0 ${260 - up * 180 - down * 80})`);
+    [...$('r-crew').children].forEach((u, i) => {
+      const x = [80, 150, 250, 320][i], tx = [130, 170, 230, 270][i];
+      u.setAttribute('x', x + (tx - x) * seg(p, .15, .45) - (tx - x) * seg(p, .85, 1));
+      u.setAttribute('y', 600 - Math.abs(Math.sin(p * 30)) * 6 * (p < .85));
+    });
+  },
+  weave(p) {
+    const t = seg(p, .05, .95);
+    $('w-cloth').setAttribute('height', t * 360);
+    $('w-cloth').setAttribute('y', 560 - t * 360);
+    const sx = 200 + Math.sin(p * Math.PI * 14) * 130;
+    $('w-shuttle').setAttribute('transform', `translate(${sx} ${552 - t * 360})`);
+  },
+  end(p) {
+    $('e-glow').setAttribute('opacity', seg(p, 0, .6));
+    $('e-cloth').setAttribute('transform', `translate(200 330) scale(${.8 + ease(seg(p, 0, .7)) * .2}) translate(-200 -330)`);
   }
-  addEventListener('scroll', unroll, {passive:true});
-  addEventListener('resize', unroll);
-  unroll();
+};
+
+const els = [...document.querySelectorAll('.scene')];
+function tick() {
+  const vh = innerHeight;
+  for (const s of els) {
+    const r = s.getBoundingClientRect();
+    if (r.bottom < -vh || r.top > vh * 2) continue;
+    const p = cl(-r.top / (r.height - vh));
+    scenes[s.dataset.s](p);
+    const cap = s.querySelector('.cap');
+    if (cap) cap.classList.toggle('on', p > .12 && p < .97);
+  }
+  const max = document.documentElement.scrollHeight - vh;
+  $('bar').style.width = (max > 0 ? scrollY / max * 100 : 0) + '%';
+}
+let raf = 0;
+addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; tick(); }); }, {passive: true});
+addEventListener('resize', tick);
+tick();
+}
 </script>
 </body>
 </html>

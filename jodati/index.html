@@ -25,14 +25,14 @@
   .cap em{color:var(--gold2)}
   .cap .w{display:inline-block;opacity:0;transform:translateY(8px);filter:blur(4px);transition:opacity .45s,transform .45s,filter .45s}
   .cap.read .w{opacity:1;transform:none;filter:none}
-  .brand{position:fixed;left:0;right:0;top:7vh;z-index:4;text-align:center;pointer-events:none}
-  .brand .logos{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:22px}
-  .brand .logos img:first-child{height:54px}
-  .brand .logos img:last-child{height:30px}
+  .brand{position:fixed;left:0;right:0;top:max(4vh,14px);z-index:4;text-align:center;pointer-events:none}
+  .brand .logos{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:min(3vh,22px);padding:0 12px}
+  .brand .logos img:first-child{height:clamp(34px,7vh,54px)}
+  .brand .logos img:last-child{height:clamp(20px,4vh,30px)}
   .brand .x{font:500 18px "Montserrat",sans-serif;color:var(--gold2);opacity:.8}
-  .brand h1{font:800 clamp(46px,14vw,86px)/.92 "Montserrat",system-ui,sans-serif;color:var(--gold2);
+  .brand h1{font:800 clamp(40px,min(14vw,9vh),86px)/.92 "Montserrat",system-ui,sans-serif;color:var(--gold2);
     text-shadow:0 4px 30px #000c;letter-spacing:-.01em}
-  .brand p{margin-top:12px;font-size:16px;opacity:.85}
+  .brand p{margin-top:10px;font-size:15px;opacity:.85}
   .hint{position:fixed;bottom:4vh;width:100%;text-align:center;font:14px system-ui,sans-serif;opacity:.85;animation:bob 1.6s infinite;z-index:4;pointer-events:none}
   @keyframes bob{50%{transform:translateY(7px)}}
   .chap{position:fixed;top:3.2vh;left:50%;transform:translateX(-50%);z-index:4;font:800 11px/1 "Montserrat",system-ui,sans-serif;
@@ -86,6 +86,7 @@ const eout = t => 1 - (1 - t) ** 3;
 const lerp = (a, b, t) => a + (b - a) * t;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+let W0 = innerWidth, H0 = innerHeight, ASP = W0 / H0;
 
 const ORDER = ['open', 'island', 'heart', 'hands', 'harmony', 'mona', 'haro', 'weave', 'end'];
 const LABEL = {open: 'Pembuka', island: 'Tidore', heart: 'Bab 1 · Makna', hands: 'Bab 2 · Bareo Se Tabe', harmony: 'Bab 2 · Keharmonisan',
@@ -186,7 +187,7 @@ function plateStage(file) {
   const toLocal = a => a ? V3((a[0] - .5) * PW, (.5 - a[1]) * PH, 0) : V3(0, 0, 0);
   const st = {scene, cam, toLocal, push: 0, panX: 0, panY: 0, fx: 0, fy: 0};
   st.frame = () => {
-    const asp = innerWidth / innerHeight, th = Math.tan(THREE.MathUtils.degToRad(20));
+    const asp = ASP, th = Math.tan(THREE.MathUtils.degToRad(20));
     const d = Math.min(PH / (2 * th), PW / (2 * th * asp)) * .97 * (1 - st.push);
     const visH = 2 * d * th, visW = visH * asp;
     const mx = Math.max(0, (PW - visW) / 2), my = Math.max(0, (PH - visH) / 2);
@@ -208,7 +209,7 @@ function darkStage(endMode) {
   const halo = glowSprite(9, 0xb07a1a, .35); halo.position.set(0, endMode ? .8 : -.3, -3); scene.add(halo);
   const dust = particles(260, [10, 12, 6], 0xf1cf6b, 2.2, {rise: .12}); scene.add(dust);
   return {scene, cam, update(p, t) {
-    dust.material.uniforms.uTime.value = t; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+    dust.material.uniforms.uTime.value = t; cam.aspect = ASP; cam.updateProjectionMatrix();
     if (endMode) halo.material.opacity = .25 + seg(p, 0, .5) * .5;
   }};
 }
@@ -271,7 +272,7 @@ CH.heart = (() => {
   const dust = particles(180, [9, 10, 5], 0xf1cf6b, 1.8, {rise: .08}); scene.add(dust);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = V3(1, 1, 1), P = V3(0, 0, 0);
   return {scene, cam, update(p, t) {
-    cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+    cam.aspect = ASP; cam.updateProjectionMatrix();
     const draw = ease(seg(p, 0, .4)), morph = seg(p, .42, .85);
     tube.geometry.setDrawRange(0, Math.floor(draw * tube.geometry.index.count / 6) * 6);
     tube.visible = morph < .35;
@@ -312,7 +313,7 @@ CH.hands = (() => {
   const orb = glowSprite(1.4, 0xffe9b8, 0), orb2 = glowSprite(4, 0xd9a520, 0); scene.add(orb, orb2);
   const sparks = particles(160, [1.6, 3, 1.2, 0, .8, 0], 0xffd27a, 2.4, {rise: .35}); scene.add(sparks);
   return {scene, cam, update(p, t) {
-    cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+    cam.aspect = ASP; cam.updateProjectionMatrix();
     const up = ease(seg(p, 0, .35)), g = ease(seg(p, .3, .7));
     hands.position.y = lerp(-4.5, -1.15, up); hands.rotation.x = -.15;
     const oy = lerp(-.1, .25, g) + seg(p, .75, 1) * .9 + Math.sin(t * 2) * .04;
@@ -493,14 +494,14 @@ const cloth = (() => {
   const grp = new THREE.Group(); grp.add(mesh, rod); scene.add(grp);
   return {scene, cam, grp, uni, rod};
 })();
-const P = {center: [0, -.55, 0, 0, 0, 0, .7], hero: [0, .35, 0, -.06, 0, 0, .55], cover: [0, 0, 4.6, .15, .1, -.35, 1],
+const P = {center: [0, -.95, 0, 0, 0, 0, .62], hero: [0, .35, 0, -.06, 0, 0, .55], cover: [0, 0, 4.6, .15, .1, -.35, 1],
   inR: [4, -6.5, -1, .7, -.4, .7, 1], outL: [-4, 6.5, -1, -.6, .4, .6, 1]};
 const rest = s => s === 'open' ? P.center : s === 'end' ? P.hero : null;
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
 /* ---------- loop ---------- */
-function size() { renderer.setSize(innerWidth, innerHeight, false); }
-size(); addEventListener('resize', size);
+function size() { const c = $('gl'); W0 = c.clientWidth || innerWidth; H0 = c.clientHeight || innerHeight; ASP = W0 / H0; renderer.setSize(W0, H0, false); }
+size(); addEventListener('resize', size); new ResizeObserver(size).observe($('gl'));
 let time = 0, last = performance.now(), active = -1;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; if (!reduce) time += dt;
@@ -540,7 +541,7 @@ function frame(now) {
     cloth.uni.uWind.value = key === 'open' ? lerp(.05, .5, seg(local, .3, .7)) : .45;
   }
   if (pose) {
-    const asp = innerWidth / innerHeight, fit = Math.min(1, asp / .55);
+    const asp = ASP, fit = Math.min(1, asp / .55);
     const s = pose[6] * (inT ? Math.max(1, asp * 1.25) : fit);
     cloth.cam.aspect = asp; cloth.cam.updateProjectionMatrix();
     cloth.grp.position.set(pose[0], pose[1], pose[2]);

@@ -84,35 +84,166 @@ POS = {
 }
 
 
+def bands(row, tol=11):
+    """warna per baris -> pita warna rata bertepi tegas"""
+    H = row.shape[0]; out = row.copy(); y = 0
+    while y < H:
+        e = y + 1; acc = row[y].copy()
+        while e < H and np.abs(row[e] - acc / (e - y)).max() < tol: acc += row[e]; e += 1
+        out[y:e] = acc / (e - y); y = e
+    return out
+
+
+# ---- pola sulam, ditelusuri dari foto: '#' = satu tusuk ----
+def G(txt):
+    L = txt.strip('\n').split('\n'); n = max(map(len, L)); return np.array([[ch == '#' for ch in ln.ljust(n, '.')] for ln in L])
+
+def octa(r, dash=True):
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    ins = lambda q: (np.maximum(abs(xx), abs(yy)) <= q) & (abs(xx) + abs(yy) <= 1.45 * q)
+    g = ins(r) & ~ins(r - 1)
+    return g & (((xx + yy) % 2 == 0) if dash else True)
+
+def curl(r):
+    """bunga empat ikal (motif Bunga Nenek Jaenab)"""
+    n = 4 * r + 3; c = n // 2; yy, xx = np.mgrid[0:n, 0:n] - c; g = np.zeros((n, n), bool)
+    for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        d = np.hypot(xx - sx * r, yy - sy * r); g |= (abs(d - r * .8) < .65) & ~((np.sign(xx) == -sx * np.sign(yy) * sy * -1) & (abs(xx) < 1))
+    g |= (abs(xx) <= 0) & (abs(yy) <= r * 2) ; g |= (abs(yy) <= 0) & (abs(xx) <= r // 2)
+    return g
+
+def place(big, small, at):
+    y, x = at; big[y:y + small.shape[0], x:x + small.shape[1]] |= small
+
+def jou_besar():
+    o = octa(6); g = np.zeros((41, 41), bool)
+    fl = G("""
+..#.#..
+.#####.
+##.#.##
+.#####.
+##.#.##
+.#####.
+..#.#..""")
+    for cy, cx in ((7, 20), (20, 7), (20, 33), (33, 20)):
+        place(g, o, (cy - 6, cx - 6)); place(g, fl, (cy - 3, cx - 3))
+    return g
+
+def nenek_besar():
+    g = np.zeros((25, 25), bool); place(g, octa(12), (0, 0)); f = curl(3); place(g, f, (12 - f.shape[0] // 2, 12 - f.shape[1] // 2)); return g
+
+BELAH = G("""
+.....#.....
+....#.#....
+..##...##..
+###.....###
+..##...##..
+....#.#....
+.....#.....""")
+MAHKOTA = G("""
+.....#...#...#.....
+....###.###.###....
+.....#..#.#..#.....
+..###############..
+.##.#.#.#.#.#.#.##.
+#.#.#.#.#.#.#.#.#.#
+#.#.#.#.#.#.#.#.#.#
+#.#.#.#.#.#.#.#.#.#
+.##.#.#.#.#.#.#.##.
+..###############..""")
+SAKURA = G("""
+.......#.......
+......###......
+.....#####.....
+###.#######.###
+.####.#.#.####.
+...#########...
+.....##.##.....
+....#..#..#....""")
+BARIS = G("""
+.#####.
+#.#.#.#
+#.#.#.#
+#.#.#.#
+.#####.""")
+GAMODE = G("""
+.........#.#.........
+.......#.#.#.#.......
+.....#.#.#.#.#.#.....
+.###.#.#.#.#.#.#.###.
+####.#.#.#.#.#.#.####
+.###.#.#.#.#.#.#.###.
+.....#.#.#.#.#.#.....
+.......#.#.#.#.......
+.........#.#.........""")
+PEDANG = G("""
+....#########.......................
+..##.#.#.#.#.##.....................
+.#.#.#.#.#.#.#.#....................##
+#.#.#.#.#.#.#.#.######################
+#.#.#.#.#.#.#.#.#######################
+#.#.#.#.#.#.#.#.######################
+.#.#.#.#.#.#.#.#....................##
+..##.#.#.#.#.##.....................
+....#########.......................""")
+
+def peta():
+    t = open(os.path.join(OUT, 'peta-indonesia', 'index.html')).read()
+    import json, re
+    m = json.loads(re.search(r'window.STORY = (\{.*?\});\n', t).group(1))['motif']
+    g = np.zeros((m['h'], m['w']), bool)
+    for x, y, _ in m['cells']: g[y, x] = True
+    return g
+
+MOTIF = {
+    'mahkota': {(16, 12): BELAH, (32, 22): MAHKOTA},
+    'sakura': {(24, 16): SAKURA, (10, 8): BARIS},
+    'jou-kota': {(62, 66): 'jou', (12, 8): BARIS},
+    'gamode-mabunga': {(30, 18): GAMODE, (16, 9): BARIS},
+    'pedang-tidore': {(40, 15): PEDANG},
+    'peta-indonesia': {(12, 9): BELAH, (122, 26): 'peta'},
+    'bunga-nenek-jaenab': {(26, 20): 'nenek', (14, 13): 'curl'},
+}
+
+
 def redraw(slug, c):
-    """lajur bersih + tiap motif disalin dari jendelanya sendiri; di luar jendela hanya lajur (kerutan hilang)"""
+    """ilustrasi rapi: pita lajur rata + motif sulam digambar ulang sebagai pola tusuk di posisi aslinya"""
     im = Image.open(os.path.join(SRC, slug, 'kain.jpg')).convert('RGB'); H = int(W * im.height / im.width)
     a = np.asarray(im.resize((W, H), Image.LANCZOS)).astype(float)
-    out = stripes(a, c['segs']); row = out.copy()
-    GW, pos = POS[slug]; k = W / GW * (900 / 900) ; ky = H / 900
-    # bayangan lipatan diratakan dulu (cahaya disamakan per baris)
+    row = stripes(a, c['segs']); edges = np.linspace(0, W, c['segs'] + 1).astype(int)
+    out = row.copy()
+    for s0, s1 in zip(edges[:-1], edges[1:]): out[:, s0:s1] = bands(row[:, (s0 + s1) // 2])[:, None]
     light = ndimage.gaussian_filter(a.mean(-1), (1.5, W / 14)); lrow = ndimage.gaussian_filter(row.mean(-1), (1.5, W / 14))
-    flat = ndimage.median_filter(a * (lrow / np.maximum(light, 1))[:, :, None], size=(3, 3, 1))
-    wmask = np.zeros((H, W))
-    for (x, y), (rx, ry) in pos:
-        X, Y, RX, RY = x * W / GW, y * ky, rx * W / GW * 1.0 + 2, ry * ky * 1.0 + 2
-        yy, xx = np.ogrid[0:H, 0:W]
-        e = ((xx - X) / RX) ** 2 + ((yy - Y) / RY) ** 2
-        wmask = np.maximum(wmask, np.clip((1.15 - e) / .3, 0, 1))       # jendela elips bertepi halus
-    # di dalam jendela: warna motif dari foto yang diratakan, latarnya ditarik ke warna lajur
-    # beda dari latar sekitarnya (bukan dari lajur): bayangan lebar tidak terhitung, sulam yang tajam terhitung
-    bgl = ndimage.median_filter(flat, size=(25, 25, 1))
-    dl = np.abs(flat.mean(-1) - bgl.mean(-1))
-    ch = np.sqrt((((flat / (flat.mean(-1, keepdims=True) + 1)) - (bgl / (bgl.mean(-1, keepdims=True) + 1))) ** 2).sum(-1)) * 160
-    d = np.maximum(dl, ch); ink = np.clip((d - c.get('thr', 9)) / 8, 0, 1)
-    ink = ink * (ndimage.maximum_filter(ink, 3) > .6)
-    motif = row + (flat - bgl) * ink[:, :, None] * 1.3 + (bgl - row) * 0
-    out = row * (1 - wmask[:, :, None]) + motif * wmask[:, :, None]
-    S = 2
-    big = Image.fromarray(out.clip(0, 255).astype(np.uint8)).resize((W * S, H * S), Image.NEAREST).filter(ImageFilter.GaussianBlur(1))
-    img = weave(np.asarray(big).astype(float))
-    img.resize((int(W * .8), int(H * .8)), Image.LANCZOS).save(os.path.join(OUT, slug, 'kain.jpg'), quality=88)
-    img.save(os.path.join(OUT, slug, 'detail.jpg'), quality=88)
+    flat = a * (lrow / np.maximum(light, 1))[:, :, None]
+    con = flat - ndimage.median_filter(flat, size=(25, 25, 1))
+    S = 2; img = np.asarray(Image.fromarray(out.clip(0, 255).astype(np.uint8)).resize((W * S, H * S), Image.NEAREST)).astype(float)
+    GW, pos = POS[slug]; ky = H / 900
+    grids = {'jou': jou_besar(), 'nenek': nenek_besar(), 'curl': curl(3), 'peta': peta() if slug == 'peta-indonesia' else None}
+    # warna sulam per jenis: rata-rata piksel paling kontras di semua jendelanya
+    cols = {}
+    for (x, y), r in pos:
+        X, Y, RX, RY = int(x * W / GW), int(y * ky), int(r[0] * W / GW), int(r[1] * ky)
+        w_ = con[max(0, Y - RY):Y + RY, max(0, X - RX):X + RX].reshape(-1, 3); f_ = flat[max(0, Y - RY):Y + RY, max(0, X - RX):X + RX].reshape(-1, 3)
+        mg = np.sqrt((w_ ** 2).sum(-1)); k = mg > np.percentile(mg, 88)
+        cols.setdefault(r, []).append(f_[k])
+    for (x, y), r in pos:
+        g = MOTIF[slug][r]; g = grids[g] if isinstance(g, str) else g
+        px = np.concatenate(cols[r]); col = np.median(px, 0)
+        X, Y = x * W / GW * S, y * ky * S
+        cell = min(2 * r[0] * W / GW * S / g.shape[1], 2 * r[1] * ky * S / g.shape[0])
+        cell = max(2.2, cell)
+        x0, y0 = X - g.shape[1] * cell / 2, Y - g.shape[0] * cell / 2
+        bg = img[int(Y), int(X)] if 0 <= int(Y) < img.shape[0] and 0 <= int(X) < img.shape[1] else col
+        ink = col + (col - bg) * .25
+        for gy, gx in zip(*np.where(g)):
+            a0, b0 = int(round(y0 + gy * cell)), int(round(x0 + gx * cell))
+            a1, b1 = int(round(y0 + (gy + 1) * cell)), int(round(x0 + (gx + .82) * cell))
+            if a0 < 0 or b0 < 0 or a1 > img.shape[0] or b1 > img.shape[1]: continue
+            img[a0:a1, b0:max(b1, b0 + 1)] = ink
+    big = Image.fromarray(img.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.5))
+    res = weave(np.asarray(big).astype(float))
+    res.resize((int(W * .8), int(H * .8)), Image.LANCZOS).save(os.path.join(OUT, slug, 'kain.jpg'), quality=90)
+    res.save(os.path.join(OUT, slug, 'detail.jpg'), quality=90)
 
 
 def redraw_pattern(src, dst, Wp, k):

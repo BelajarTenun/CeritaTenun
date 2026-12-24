@@ -14,11 +14,26 @@ ROOT = os.path.abspath(sys.argv[1])
 W, H = 864, 1536
 TAU = math.tau
 R = random.Random(3)
+T = 0.  # waktu animasi adegan, 0..1 (diatur per frame)
 rnd = lambda a, b: R.uniform(a, b)
+ez = lambda x: x * x * (3 - 2 * x)            # ease in-out
+st_ = lambda a, b: min(1, max(0, (T - a) / (b - a)))  # tahap aksi T dari a ke b
+lerp = lambda a, b, k: a + (b - a) * k
+def mark(): return set(bpy.data.objects)
+def pivot(before, loc, rot=(0, 0, 0), scale=1, origin=False):
+    """satukan objek baru sejak mark() di bawah satu empty, lalu gerakkan sebagai satu kesatuan"""
+    e = bpy.data.objects.new('poros', None); bpy.context.collection.objects.link(e); e.location = loc
+    bpy.context.view_layer.update()
+    for o in set(bpy.data.objects) - before - {e}:
+        if o.parent is None:
+            o.parent = e
+            if not origin: o.matrix_parent_inverse = e.matrix_world.inverted()
+    e.rotation_euler = rot; e.scale = (scale, scale, scale); return e
 
 
 # ---------------------------------------------------------------- dasar
 def reset(samples, scale):
+    R.seed(3)
     sc = B.reset(samples, scale)
     sc.cycles.max_bounces = 5
     sc.render.image_settings.color_mode = 'RGB'
@@ -176,7 +191,7 @@ def person(loc, rot=0, h=1.7, m=None, pose='stand', skin=None):
     sphere('kepala', P(0, 0, 1.58), .115 * s, skin or m, (1, 1, 1.12), 16)
     cone('badan', P(0, 0, 1.12), .2 * s, .17 * s, .62 * s, m, 16)
     cone('sarung', P(0, 0, .48), .24 * s, .19 * s, .7 * s, m, 16)
-    arm = {'stand': (.15, -.05), 'raise': (.15, 1.55), 'walk': (.25, -.25), 'speak': (.6, .4)}[pose]
+    arm = {'stand': (.15, -.05), 'raise': (.15, 1.55), 'walk': (.25, -.25 + .5 * math.sin(T * 12 + x)), 'speak': (.6, .4 + .5 * math.sin(T * 9))}[pose] if isinstance(pose, str) else pose
     for sd in (-1, 1):
         B.cyl('lengan', P(sd * .22 * s, 0, 1.38), P(sd * (.22 + arm[0] * .6) * s, arm[1] * .3 * s * sd if pose == 'walk' else 0, (1.38 - .62 + arm[1] * .62 + (0 if pose != 'raise' else .5)) * 1), .045 * s, skin or m, 8)
     for sd in (-1, 1):
@@ -190,7 +205,7 @@ def flag(loc, w, h, top, bot, wave=.18, pole=None):
         for l in f.loops: l[uvl].uv = (l.vert.co.x + .5, l.vert.co.y + .5)
     for v in bm.verts:
         u = v.co.x + .5; vv = v.co.y
-        v.co = Vector((u * w, math.sin(u * 7 + vv * 1.5) * wave * u + math.sin(u * 15) * .03 * u, vv * h - u * u * .1))
+        v.co = Vector((u * w, math.sin(u * 7 + vv * 1.5 - T * 14) * wave * u + math.sin(u * 15) * .03 * u, vv * h - u * u * .1))
     m = bpy.data.materials.new('bendera'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
     tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); mx = nt.nodes.new('ShaderNodeMix')
     mx.data_type = 'RGBA'; mx.inputs[6].default_value = (*bot, 1); mx.inputs[7].default_value = (*top, 1)
@@ -370,13 +385,13 @@ def fire(loc, s=1.):
     em = emit_mat('api', (1, .45, .1), 40); em2 = emit_mat('api2', (1, .8, .4), 80)
     for i in range(14):
         a = rnd(0, TAU); r = rnd(0, .35) * s
-        cone('lidah', (loc[0] + math.cos(a) * r, loc[1] + math.sin(a) * r, loc[2] + .4 * s), .16 * s, .0, rnd(.6, 1.4) * s, em if i % 3 else em2, 10, (rnd(-.2, .2), rnd(-.2, .2), 0))
+        cone('lidah', (loc[0] + math.cos(a) * r, loc[1] + math.sin(a) * r, loc[2] + .4 * s), .16 * s, .0, rnd(.6, 1.4) * s * (1 + .3 * math.sin(T * 40 + i * 2.1)), em if i % 3 else em2, 10, (rnd(-.2, .2), rnd(-.2, .2), 0))
     wm = B.wood('kayu_bakar', (.05, .03, .02), (.15, .08, .04))
     for i in range(6):
         a = i / 6 * TAU; B.cyl('kayu', (loc[0] + math.cos(a) * .7 * s, loc[1] + math.sin(a) * .7 * s, loc[2]), (loc[0], loc[1], loc[2] + .5 * s), .07 * s, wm, 8)
     B.point((loc[0], loc[1], loc[2] + 1 * s), 900 * s, (1, .5, .2), .4)
     for i in range(30):
-        sphere('bara', (loc[0] + rnd(-1, 1) * s, loc[1] + rnd(-1, 1) * s, loc[2] + rnd(1, 4) * s), .015 * s, em2, seg=6)
+        sphere('bara', (loc[0] + rnd(-1, 1) * s, loc[1] + rnd(-1, 1) * s, loc[2] + (rnd(1, 4) + T * 3) % 4.5 * s), .015 * s, em2, seg=6)
 
 
 def relief_map(lon0, lon1, lat0, lat1, width, hi=None, sea_c=(.02, .08, .14)):
@@ -425,8 +440,11 @@ def relief_map(lon0, lon1, lat0, lat1, width, hi=None, sea_c=(.02, .08, .14)):
 
 
 # ---------------------------------------------------------------- adegan
-def cam(loc, look, lens=35, dof=None):
-    c = B.camera(loc, look, lens)
+def cam(loc, look, lens=35, dof=None, dolly=.14, orbit=.16):
+    L, K = Vector(loc), Vector(look); k = ez(T)
+    L = L + (K - L) * dolly * k
+    a = (k - .5) * orbit; d = L - K; L = K + Vector((d.x * math.cos(a) - d.y * math.sin(a), d.x * math.sin(a) + d.y * math.cos(a), d.z))
+    c = B.camera(tuple(L), look, lens)
     if dof: c.data.dof.use_dof = True; c.data.dof.focus_distance = dof[0]; c.data.dof.aperture_fstop = dof[1]
     return c
 
@@ -452,7 +470,9 @@ def palms(n, cx, cy, spread, z=0):
 def _():
     room((.12, .08, .05), (.2, .14, .09)); z = table((0, 0, 0))
     m = kain('barakati'); plane('kain', (0, -.25, z + .005), (1.4, 2.2), m, (0, 0, 0))
-    o = B.cyl('gulungan', (-.72, .9, z + .13), (.72, .9, z + .13), .13, m, 32)
+    yr = lerp(-1.3, .92, ez(st_(0, .8)))  # gulungan bergulir menjauh, kain terbentang
+    B.cyl('gulungan', (-.72, yr, z + .13), (.72, yr, z + .13), .13, m, 32)
+    if yr < .9: plane('penutup', (0, (yr + .9) / 2, z + .007), (1.44, .9 - yr), B.wood('meja', (.12, .06, .03), (.26, .14, .07), 2.))
     B.area((2.5, -2, 4.2), (math.radians(40), 0, math.radians(50)), 380, (1, .78, .55), 1.2)
     B.point((-2, 1, 2.6), 40, (1, .7, .45), .5); fog(.03, (1, .9, .8), 10, (0, 0, 2.5))
     B.flat_world((.02, .015, .01), .3)
@@ -464,7 +484,7 @@ def _():
     pm = img_mat('lontar', os.path.join(ROOT, 'borero', 'kain.jpg'), .9, 0)
     paper = B.noisy_mat('kertas', (.55, .42, .25), (.78, .64, .4), 4, .9, .1)
     plane('naskah', (0, 0, z + .005), (1.2, 1.9), paper)
-    font = bpy.data.curves.new('aksara', 'FONT'); font.body = 'ꦲ ꦤ ꦕ ꦫ\nꦏ ꦢ ꦠ ꦱ\nꦮ ꦭ ꦥ ꦝ'; font.size = .22; font.align_x = 'CENTER'
+    font = bpy.data.curves.new('aksara', 'FONT'); txt = 'ꦲ ꦤ ꦕ ꦫ\nꦏ ꦢ ꦠ ꦱ\nꦮ ꦭ ꦥ ꦝ'; font.body = txt[:max(1, int(len(txt) * min(1, T * 1.15)))]; font.size = .22; font.align_x = 'CENTER'
     t = ob('aksara', font, B.mat('tinta', (.03, .02, .01), .7)); t.location = (0, .2, z + .01)
     for y in (-.95, .95): B.cyl('gulung', (-.68, y, z + .06), (.68, y, z + .06), .06, B.wood('rol', (.1, .05, .02), (.2, .1, .05)), 24)
     candle((1.1, .6, z)); B.cyl('pena', (.7, -.6, z + .02), (1.2, -.2, z + .25), .012, B.mat('bulu', (.9, .88, .8), .6), 6)
@@ -478,9 +498,11 @@ def _():
     for (x, y, z, a, b, c) in [(0, .55, .4, 1.6, .06, .8), (0, -.55, .4, 1.6, .06, .8), (.78, 0, .4, .06, 1.1, .8), (-.78, 0, .4, .06, 1.1, .8), (0, 0, .03, 1.6, 1.1, .06)]:
         B.box('peti', (x, y, z), (a, b, c), wm)
     for x in (-.5, .5): B.box('pita', (x, 0, .4), (.06, 1.14, .82), br)
-    lid = B.box('tutup', (0, .95, 1.1), (1.62, .08, .8), wm, (math.radians(-15), 0, 0))
+    b0 = mark(); B.box('tutup', (0, 0, .84), (1.62, 1.14, .08), wm); B.box('pita_t', (-.5, 0, .885), (.06, 1.16, .02), br); B.box('pita_t', (.5, 0, .885), (.06, 1.16, .02), br)
+    pivot(b0, (0, .56, .8), (math.radians(-110) * ez(st_(.05, .75)), 0, 0))
     m = kain('bunga-nenek-jaenab')
     for i in range(3): B.box('lipatan', (0, -.02 + i * .04, .25 + i * .12), (1.4 - i * .1, .95 - i * .08, .1), m)
+    plane('kain_atas', (0, .06, .551), (1.2, .79), m)
     B.point((0, 0, 1.3), 60, (1, .75, .45), .3); B.area((-2, -2, 3.5), (math.radians(45), 0, math.radians(-45)), 200, (1, .85, .7), 1.5)
     B.flat_world((.02, .015, .01), .3); fog(.02, (1, .9, .8), 10, (0, 0, 2.5))
     cam((2.4, -3.4, 2.8), (0, .1, .4), 40, (4.4, 2.8))
@@ -496,7 +518,7 @@ def _():
         leafy_tree((x, y, 0), rnd(9, 16), rnd(2, 4), tm, lm, 6)
     for i in range(40): sphere('semak', (rnd(-10, 10), rnd(0, 14), 0), rnd(.4, 1.1), lm, (1, 1, .6), 10)
     fog(.035, (.9, 1, .9), 100, (0, 10, 10), .5)
-    cam((0, -6, 1.7), (0, 10, 4), 30)
+    cam((0, -6, 1.7), (0, 10, 4), 30, dolly=.55, orbit=.1)
 
 @scene('gamode-mabunga/island')
 def _():
@@ -506,7 +528,7 @@ def _():
     for i, (x, y, z) in enumerate([(-1.2, 0, .3), (.2, 0, .55), (1.4, 0, .85)]):
         for j in range(12):
             a = j / 12 * TAU; d = Vector((math.cos(a) * .35, math.sin(a) * .35, .9)).normalized()
-            p0 = Vector((x, y, z)); p1 = p0 + d * .35
+            p0 = Vector((x, y, z)); p1 = p0 + d * .35 * (.35 + .65 * ez(st_(i * .15, .6 + i * .15)))
             B.cyl('kuncup', p0, p1, .022, bud, 8); sphere('kepala', p1 + d * .03, .04, hd, seg=10)
         for k in range(3):
             a = rnd(0, TAU); sphere('daun', (x + math.cos(a) * .5, y + math.sin(a) * .5, z - .1), .5, lm, (1, .35, .06), 16).rotation_euler = (rnd(-.5, .5), rnd(-.5, .5), a)
@@ -524,14 +546,14 @@ def _():
     for (r, hh, z) in ((8, 2.2, 7.7), (5.6, 1.8, 9.9), (3.4, 1.6, 11.7)):
         o = cone('atap', (0, 16, z + hh / 2), r, .3, hh, rf, 4, (0, 0, math.radians(45))); o.scale = (1, .8, 1)
     B.cyl('tiang', (0, 16, 13), (0, 16, 15.5), .05, B.mat('emas', (1, .72, .3), .25, 1.), 8)
-    flag(Vector((0, 16, 14.8)), 1.3, .8, (.85, .65, .1), (.85, .65, .1), .1)
+    flag(Vector((0, 16, lerp(13.3, 14.8, ez(st_(.1, .8))))), 1.3, .8, (.85, .65, .1), (.85, .65, .1), .1)
     palms(10, 0, 14, 12, 4)
     cam((6, -8, 3), (0, 14, 8), 32)
 
 @scene('mahkota/island')
 def _():
     sunset_sea(3, -10, 1., 2.5, .3)
-    galleon((-6, 30, .2), math.radians(70), 1.2); galleon((6, 48, .1), math.radians(75), 1.)
+    galleon((-6 + 9 * T, 30 - 6 * T, .2), math.radians(70), 1.2); galleon((6 + 7 * T, 48 - 4 * T, .1), math.radians(75), 1.)
     blob_island((40, 160, -.5), 30, 12, 6, B.noisy_mat('pulau', (.05, .08, .03), (.12, .14, .06), 3))
     palms(14, 40, 158, 18, 3)
     cam((0, -6, 2.2), (0, 40, 3), 38)
@@ -540,7 +562,7 @@ def _():
 def _():
     sunset_sea(2, 160, .9, 3., .45, (.015, .03, .05), 3.5, (1, .45, .25))
     for i, (x, y, s) in enumerate([(-3, 12, 1.1), (5, 22, 1.), (-8, 30, .9), (2, 42, .9), (12, 50, .8)]):
-        kora((x, y, .25), math.radians(rnd(60, 110)), s, (.6, .12, .08) if i == 0 else (.75, .66, .5))
+        kora((x, y - 9 * T, .25 + .1 * math.sin(T * 12 + i)), math.radians(rnd(60, 110)), s, (.6, .12, .08) if i == 0 else (.75, .66, .5))
     cam((-2, -4, 2.4), (0, 25, 2), 34)
 
 @scene('marimoi/island')
@@ -550,9 +572,11 @@ def _():
     lm = B.noisy_mat('pulau', (.03, .05, .03), (.08, .1, .06), 3)
     for i, (x, y) in enumerate([(-30, 60), (25, 70), (-15, 120), (35, 130)]):
         blob_island((x, y, -.5), 14, 9, 5 + i % 2 * 2, lm, i)
-        for k in range(12): sphere('lampu', (x + rnd(-9, 9), y - rnd(2, 7), rnd(.6, 1.6)), .12, emit_mat('lampu', (1, .7, .35), 40), seg=8)
+        for k in range(12):
+            q = (x + rnd(-9, 9), y - rnd(2, 7), rnd(.6, 1.6))
+            if T > (i * 12 + k) / 52: sphere('lampu', q, .12, emit_mat('lampu', (1, .7, .35), 40), seg=8)
     for k in range(500): sphere('bintang', (rnd(-300, 300), rnd(300, 400), rnd(20, 200)), rnd(.2, .6), emit_mat('bintang', (1, 1, 1), 30), seg=6)
-    sphere('bulan', (-120, 380, 90), 9, emit_mat('bulan', (.9, .92, 1), 8), seg=24)
+    sphere('bulan', (-120, 380, 40 + 50 * ez(T)), 9, emit_mat('bulan', (.9, .92, 1), 8), seg=24)
     cam((0, -15, 14), (0, 90, 0), 32)
 
 @scene('pala/island')
@@ -568,7 +592,7 @@ def _():
         o = sphere('belahan', (sd * .2, 0, 1.15), .5, skin, (1, 1, 1.1), 32); bpy.context.view_layer.objects.active = o
         bm = bmesh.new(); bm.from_mesh(o.data)
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x * sd < 0], context='VERTS'); bm.to_mesh(o.data); bm.free()
-        o.modifiers.new('s', 'SOLIDIFY').thickness = .08; o.rotation_euler = (0, 0, sd * .5)
+        k = ez(st_(.1, .75)); o.modifiers.new('s', 'SOLIDIFY').thickness = .08; o.location.x = sd * .2 * k; o.rotation_euler = (0, 0, sd * .6 * k)
     sphere('biji', (0, 0, 1.15), .28, B.mat('biji', (.12, .05, .02), .3), seg=24)
     mace = B.mat('fuli', (.65, .02, .02), .35)
     for i in range(10):
@@ -580,12 +604,13 @@ def _():
 def _():
     B.flat_world((.08, .3, .42), 2.); B.sun(70, 20, 5, (.7, .95, 1), 3)
     terrain(80, 80, lambda x, y: -6 + math.sin(x * .6) * .25 + math.cos(y * .5) * .2, (.4, .36, .26), (.6, .55, .4))
-    am = B.mat('karat', (.15, .12, .1), .55, .8)
+    am = B.mat('karat', (.15, .12, .1), .55, .8); b0 = mark()
     B.cyl('batang', (0, 8, -3.5), (0, 8, .5), .14, am, 16); torus('cincin', (0, 8, .9), .4, .09, am, (math.pi / 2, 0, 0))
     B.cyl('palang', (-1, 8, -.1), (1, 8, -.1), .1, am, 12)
     torus('lengan', (0, 8, -2.4), 1.3, .14, am, (math.pi / 2, 0, math.pi), arc=math.pi)
     for sd in (-1, 1): cone('kait', (sd * 1.3, 8, -2.3), .3, .0, .6, am, 4, (0, sd * -.4, 0))
     chain([(0, 8, 1.3), (.3, 8, 4), (0, 8, 9)], .16, .05, am)
+    pivot(b0, (0, 8, 0), (0, .12 * math.sin(T * 6) * (1 - T), 0)).location.z = 7 * (1 - ez(T))
     rk = B.noisy_mat('karang', (.25, .2, .2), (.5, .3, .3), 6, .9, 1.)
     for i in range(30): displace(sphere('karang', (rnd(-12, 12), rnd(4, 30), -6), rnd(.4, 1.4), rk, (1, 1, .6), 12), .3, .5)
     fog(.03, (.3, .65, .8), 80, (0, 10, 0), .6)
@@ -597,7 +622,7 @@ def _():
     terrain(200, 80, lambda x, y: math.sin(x * .1) * .3, (.1, .2, .05), (.2, .3, .08))
     B.cyl('tiang', (0, 0, 0), (0, 0, 11), .08, B.mat('besi', (.85, .85, .85), .3, .8), 16)
     sphere('puncak', (0, 0, 11.15), .18, B.mat('emas', (1, .72, .3), .2, 1.), seg=16)
-    flag(Vector((.04, 0, 10.0)), 3.6, 2.4, (.75, .03, .03), (.92, .9, .86), .3)
+    flag(Vector((.04, 0, lerp(2.2, 10.0, ez(st_(.05, .9))))), 3.6, 2.4, (.75, .03, .03), (.92, .9, .86), .3)
     B.cyl('alas', (0, 0, 0), (0, 0, .5), 1.6, B.mat('beton', (.7, .68, .64), .8), 32)
     cam((5, -9, 1.2), (1.2, 0, 8.4), 28)
 
@@ -606,7 +631,7 @@ def _():
     sky_(20, 60, .5, 4); B.sun(20, 60, 2.5, (.85, .88, .95), 4)
     sea(amp=.45, c=(.02, .04, .05))
     for i, (x, y, z, s) in enumerate([(-2, 18, 7, 1.), (4, 26, 9, .9), (-6, 34, 10, .8)]):
-        warplane((x, y, z), (math.radians(5), math.radians(-6), math.radians(-95)), s)
+        warplane((x + 14 - 22 * T, y, z - T), (math.radians(5), math.radians(-6), math.radians(-95)), s)
     fog(.006, (.8, .82, .86), 300, (0, 100, 0), .2)
     cam((4, -4, 4), (0, 22, 8), 34)
 
@@ -615,7 +640,7 @@ def _():
     sky_(-8, 40, .3, 1); B.sun(30, -40, 1.5, (.6, .7, 1), 1)
     sea(amp=.3, c=(.004, .012, .025))
     for i, (x, y, s) in enumerate([(-3, 16, .8), (5, 24, .7), (-7, 32, .65), (1, 42, .6)]):
-        kora((x, y, .2), math.radians(rnd(80, 100)), s)
+        y -= 10 * T; kora((x, y, .2), math.radians(rnd(80, 100)), s)
         sphere('obor', (x + 2 * s, y, 2 * s), .08, emit_mat('obor', (1, .6, .25), 80), seg=8); B.point((x + 2 * s, y, 2.2 * s), 80, (1, .6, .3), .2)
     for k in range(800): sphere('bintang', (rnd(-400, 400), rnd(200, 400), rnd(10, 260)), rnd(.2, .7), emit_mat('bintang', (1, 1, 1), 25), seg=6)
     cam((0, -4, 2.2), (0, 30, 5), 30)
@@ -632,7 +657,7 @@ def _():
     hut((0, 8, 0), 0, 4, 3, 2.2, 2.2)
     plane('jendela', (1.2, 6.49, 3.4), (.6, .5), emit_mat('jendela', (1, .6, .25), 12), (math.pi / 2, 0, 0))
     B.point((0, 8, 3.2), 120, (1, .6, .3), .5)
-    fire((-3, 5, 0), .7)
+    fire((-3, 5, 0), .25 + .5 * ez(T))
     fog(.02, (.7, .75, .9), 80, (0, 10, 0), .4)
     cam((-5, -6, 1.8), (0, 8, 3), 32)
 
@@ -642,7 +667,7 @@ def _():
 def _():
     room((.05, .03, .02), (.09, .06, .04)); z = table((0, 0, 0), (3, 2), .9, B.mat('meja_kilap', (.03, .015, .01), .05))
     B.cyl('bantal', (0, 0, z), (0, 0, z + .12), .75, B.noisy_mat('beludru', (.25, .02, .04), (.4, .04, .07), 20, .9, .1), 48)
-    crown((0, 0, z + .12), .7)
+    b0 = mark(); crown((0, 0, 0), .7); pivot(b0, (0, 0, z + .12 + .25 * ez(st_(.1, .7))), (0, 0, T * 1.4), origin=True)
     B.area((0, -1.5, 3.5), (math.radians(25), 0, 0), 260, (1, .85, .65), .8); B.point((1.5, 1.5, 2), 30, (.6, .7, 1), .5)
     B.flat_world((.005, .004, .003), .2); fog(.03, (1, .9, .8), 10, (0, 0, 2.5))
     cam((0, -2.8, z + .55), (0, 0, z + .35), 50, (2.8, 2.2))
@@ -652,9 +677,10 @@ def _():
     sky_(20, 200, .9, 1.5); B.sun(20, 200, 4, (1, .8, .6), 1.5)
     P, sc = relief_map(124, 136, -8, 4, 12)
     gm = emit_mat('rute', (1, .75, .3), 12)
-    for lo, la in ((127.9, 1.2), (133, -2), (129.5, -3.2), (132.7, -5.7), (130.6, -.6)):
-        a = P(127.4, .68, .3); b = P(lo, la, .3); mid = (a + b) / 2 + Vector((0, 0, .8))
-        tube('rute', [a + (mid - a) * t * 2 if t < .5 else mid + (b - mid) * (t * 2 - 1) for t in [k / 20 for k in range(21)]], .025, gm, 6)
+    for j, (lo, la) in enumerate(((127.9, 1.2), (133, -2), (129.5, -3.2), (132.7, -5.7), (130.6, -.6))):
+        a = P(127.4, .68, .3); b = P(lo, la, .3); mid = (a + b) / 2 + Vector((0, 0, .8)); g = st_(j * .13, j * .13 + .4)
+        if g > .05: tube('rute', [a + (mid - a) * t * 2 if t < .5 else mid + (b - mid) * (t * 2 - 1) for t in [k / 20 * g for k in range(21)]], .025, gm, 6)
+        if g >= 1: sphere('tiba', b, .09, emit_mat('tiba', (1, .85, .4), 30), seg=10)
     sphere('tidore', P(127.4, .68, .3), .12, emit_mat('titik', (1, .85, .4), 30), seg=12)
     cam((-1, -12, 4.5), (1, 1, 0), 30)
 
@@ -673,9 +699,10 @@ def _():
 def _():
     room((.12, .09, .06), (.2, .15, .1)); z = table((0, 0, 0))
     paper = B.noisy_mat('kertas', (.6, .47, .3), (.82, .68, .45), 4, .9, .1); plane('kertas', (0, 0, z + .005), (1.3, 1.8), paper, (0, 0, .1))
-    font = bpy.data.curves.new('huruf', 'FONT'); font.body = 'ꦲꦤꦕꦫꦏ\nꦢꦠꦱꦮꦭ\nꦥꦝꦗꦪꦚ'; font.size = .14; font.align_x = 'CENTER'
+    font = bpy.data.curves.new('huruf', 'FONT'); txt = 'ꦲꦤꦕꦫꦏ\nꦢꦠꦱꦮꦭ\nꦥꦝꦗꦪꦚ'; nn = max(1, int(len(txt) * min(1, T * 1.1))); font.body = txt[:nn]; font.size = .14; font.align_x = 'CENTER'
     t = ob('huruf', font, B.mat('tinta', (.02, .015, .01), .6)); t.location = (0, .25, z + .01); t.rotation_euler = (0, 0, .1)
-    B.cyl('pena', (.3, -.4, z + .02), (.9, .2, z + .4), .012, B.mat('bulu', (.9, .88, .8), .6), 6)
+    line = txt[:nn].count('\n'); col = len(txt[:nn].split('\n')[-1]); px = -.35 + col * .14; py = .32 - line * .2
+    B.cyl('pena', (px, py, z + .02), (px + .6, py + .6, z + .4), .012, B.mat('bulu', (.9, .88, .8), .6), 6)
     B.cyl('botol', (.9, -.5, z), (.9, -.5, z + .14), .09, glass('botol', (.05, .05, .1)), 16)
     B.area((-2.5, -1.5, 3), (math.radians(40), 0, math.radians(-55)), 220, (1, .9, .75), 1.5); B.flat_world((.02, .02, .025), .3)
     cam((0, -1.9, z + 1.4), (0, .05, z), 42, (2.3, 2.))
@@ -685,7 +712,7 @@ def _():
     room((.18, .12, .08), (.28, .2, .13), 10, 5)
     m = kain('bunga-nenek-jaenab')
     B.cyl('galah', (-1.6, 2, 2.4), (1.6, 2, 2.4), .04, B.wood('bambu', (.4, .32, .15), (.6, .5, .25)), 10)
-    o = plane('kain_tua', (0, 2, 1.45), (2.4, 1.9), m, (math.pi / 2, 0, 0), 30); displace(o, .06, .6)
+    o = plane('kain_tua', (0, 2, 1.45), (2.4, 1.9), m, (math.pi / 2 + .12 * math.sin(T * 8), 0, .05 * math.sin(T * 5)), 30); displace(o, .06, .6)
     B.box('jendela', (-4.9, 1, 2.6), (.3, 1.4, 1.6), emit_mat('cahaya', (1, .85, .6), 3))
     B.area((-4.6, 1, 2.6), (0, math.radians(-90), 0), 600, (1, .82, .6), 1.4)
     B.flat_world((.02, .015, .01), .3); fog(.05, (1, .92, .8), 10, (0, 0, 2.5))
@@ -703,14 +730,15 @@ def _():
     fl = B.mat('bunga', (.95, .55, .65), .5); lf = B.mat('daun', (.05, .18, .04), .5)
     for i in range(600):
         a = rnd(0, TAU); r = 3.2 * rnd(0, 1) ** .5
-        sphere('bunga' if i % 3 else 'daun', (math.cos(a) * r, 6 + math.sin(a) * r, 5.4 + rnd(0, 1.4) * (1 - r / 4)), rnd(.1, .22), fl if i % 3 else lf, (1, 1, .8), 8)
+        q = (math.cos(a) * r, 6 + math.sin(a) * r, 5.4 + rnd(0, 1.4) * (1 - r / 4)); rr = rnd(.1, .22); g = 1 if i % 3 == 0 else ez(st_(i / 600 * .6, i / 600 * .6 + .35))
+        if g > .02: sphere('bunga' if i % 3 else 'daun', q, rr * g, fl if i % 3 else lf, (1, 1, .8), 8)
     cam((5, -6, 2), (0, 6, 3.6), 30)
 
 @scene('burung-bidadari/s1')
 def _():
     sky_(30, 220, .9, 1.4); B.sun(30, 220, 4, (1, .92, .8), 1.5)
     P, sc = relief_map(125.5, 129.5, -1.5, 3, 10, sea_c=(.02, .1, .14))
-    for lo, la in ((128.2, 1), (127.6, -.6)): sphere('penanda', P(lo, la, .5), .1, emit_mat('titik', (.4, 1, .7), 25), seg=12)
+    for lo, la in ((128.2, 1), (127.6, -.6)): sphere('penanda', P(lo, la, .5), .1 * (1 + .6 * abs(math.sin(T * 9))), emit_mat('titik', (.4, 1, .7), 25), seg=12)
     cam((0, -12, 5), (.3, 1, 0), 30)
 
 @scene('burung-bidadari/s2')
@@ -723,8 +751,8 @@ def _():
     cone('paruh', (.08, -.18, 2.5), .03, 0, .14, B.mat('paruh', (.8, .75, .55), .4), 8, (math.radians(100), 0, 0))
     for sd in (-1, 1):
         for k in range(2):
-            tube('bulu', [(sd * .15, 0, 2.3), (sd * (.35 + k * .1), -.1, 2.8 + k * .1), (sd * (.6 + k * .15), -.15, 3.1 + k * .1)], .02, wt, 6, .015)
-        sphere('sayap', (sd * .2, .05, 2.1), .2, br, (.4, .9, 1.4), 12)
+            g = ez(st_(.1, .6)); tube('bulu', [(sd * .15, 0, 2.3), (sd * lerp(.25, .35 + k * .1, g), -.1, lerp(2.4, 2.8 + k * .1, g)), (sd * lerp(.3, .6 + k * .15, g), -.15, lerp(2.2, 3.1 + k * .1, g))], .02, wt, 6, .015)
+        sphere('sayap', (sd * .2, .05, 2.1), .2, br, (.4, .9, 1.4), 12).rotation_euler = (0, sd * .7 * abs(math.sin(T * 10)) * st_(.5, .7), 0)
     tube('ekor', [(0, .1, 2), (0, .3, 1.6), (0, .35, 1.2)], .05, br, 8, .02)
     lm = B.noisy_mat('daun', (.03, .09, .02), (.1, .22, .05), 6, .6, .3)
     for i in range(40): sphere('latar', (rnd(-12, 12), rnd(6, 20), rnd(-2, 8)), rnd(1, 2.5), lm, seg=10)
@@ -742,6 +770,7 @@ def _():
         for k in range(700):
             t = bmesh.ops.create_cone(bm, cap_ends=True, segments=5, radius1=.012, radius2=.006, depth=.09)
             from mathutils import Matrix, Euler
+            if k > 700 * min(1, T * 1.3 + .1) - i * 60: rnd(0, 1); rnd(0, 1); rnd(0, 1); rnd(0, 1); rnd(0, 1); bmesh.ops.delete(bm, geom=t['verts'], context='VERTS'); continue
             M = Matrix.Translation((x + rnd(-1.05, 1.05), y + rnd(-.75, .75), .05 + rnd(0, .02))) @ Euler((math.pi / 2 + rnd(-.3, .3), 0, rnd(0, TAU))).to_matrix().to_4x4()
             bmesh.ops.transform(bm, matrix=M, verts=t['verts'])
         mesh_from_bm('cengkeh', bm, cl)
@@ -755,7 +784,9 @@ def _():
     for x in (-1, 1): B.box('tiang', (x, 0, .8), (.1, .1, 1.6), wm)
     B.cyl('balok_atas', (-1.1, 0, 1.55), (1.1, 0, 1.55), .05, wm, 12); B.cyl('balok_bawah', (-1.1, -1.2, .7), (1.1, -1.2, .7), .06, m, 24)
     plane('kain', (0, -.6, 1.12), (1.9, 1.45), m, (math.radians(-55), 0, 0))
-    th = B.mat('benang', (.9, .85, .75), .7)
+    th = B.mat('benang', (.9, .85, .75), .7); sx = -.95 + 1.9 * abs(((T * 3) % 2) - 1)
+    B.cyl('teropong', (sx - .18, -.45, 1.22), (sx + .18, -.45, 1.22), .035, B.wood('teropong', (.25, .12, .05), (.4, .22, .1)), 12)
+    B.cyl('sisir', (-1, -.35 - .08 * abs(math.sin(T * 30)), 1.3), (1, -.35 - .08 * abs(math.sin(T * 30)), 1.3), .03, wm, 10)
     for i in range(60): B.cyl('benang', (-.95 + i * .032, 0, 1.55), (-.95 + i * .032, -.1, 1.45), .003, th, 4)
     for i, c in enumerate([(.6, .1, .1), (.9, .7, .2), (.1, .2, .5), (.95, .95, .9)]):
         B.cyl('gulungan', (1.6 + i * .25, -.6, .0), (1.6 + i * .25, -.6, .3), .09, B.mat('g', c, .7), 16)
@@ -772,7 +803,7 @@ def _():
     m = kain('jou-kota'); cone('jubah', (0, 0, 1.75), .55, .28, 1.9, m, 32)
     sphere('bahu', (0, 0, 2.7), .3, m, (1.4, .9, .5), 20); sphere('kepala_patung', (0, 0, 3), .14, B.mat('kayu_patung', (.2, .12, .07), .5), seg=16)
     crown((0, 0, 3.08), .18)
-    B.area((0, -1, 5.5), (math.radians(15), 0, 0), 300, (1, .9, .75), .6); B.point((-3, -3, 3), 20, (.6, .7, 1), 1)
+    B.area((0, -1, 5.5), (math.radians(15), 0, 0), 30 + 400 * ez(st_(0, .6)), (1, .9, .75), .6); B.point((-3, -3, 3), 20, (.6, .7, 1), 1)
     B.flat_world((.003, .003, .004), .1)
     cam((1.3, -4, 2.1), (0, 0, 2.1), 38)
 
@@ -788,7 +819,7 @@ def _():
     for y in (-1, 1.1): candle((0, y, z))
     plane('peta', (0, .2, z + .004), (.7, .5), B.noisy_mat('peta', (.6, .48, .3), (.8, .66, .42), 4), (0, 0, .2))
     B.flat_world((.01, .008, .006), .2); B.box('jendela', (5.9, 0, 2.4), (.3, 2, 2), emit_mat('senja', (1, .6, .3), 4))
-    cam((0, -4.6, 2.3), (0, .4, z), 32)
+    cam((0, -4.6, 2.3), (0, .4, z), 32, dolly=.45, orbit=.25)
 
 @scene('mahkota/s1')
 def _():
@@ -799,10 +830,10 @@ def _():
     cr = nt.nodes.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = .5; cr.color_ramp.elements[0].color = (.25, .35, .4, 1)
     cr.color_ramp.elements[1].position = .52; cr.color_ramp.elements[1].color = (.65, .52, .3, 1)
     nt.links.new(n.outputs['Fac'], cr.inputs[0]); nt.links.new(cr.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .4
-    sphere('bola_dunia', (0, 0, z + .75), .55, globe_m, seg=48)
+    sphere('bola_dunia', (0, 0, z + .75), .55, globe_m, seg=48).rotation_euler = (0, math.radians(23), T * 3.2)
     torus('meridian', (0, 0, z + .75), .62, .02, gm, (math.radians(90), math.radians(23), 0), (48, 8))
     B.cyl('kaki', (0, 0, z), (0, 0, z + .15), .25, gm, 24)
-    galleon((-.75, -.25, z + .1), .5, .12)
+    galleon((-.75 + .5 * T, -.25 - .1 * T, z + .1), .5 + .3 * T, .12)
     candle((.8, .4, z)); B.area((-2, -2, 3), (math.radians(45), 0, math.radians(-45)), 160, (1, .85, .65), 1.4)
     B.flat_world((.01, .008, .006), .2)
     cam((.3, -2.6, z + .95), (0, 0, z + .6), 45, (2.6, 2.4))
@@ -810,7 +841,7 @@ def _():
 @scene('mahkota/s2')
 def _():
     room((.05, .04, .03), (.1, .07, .05)); z = table((0, 0, 0), (3, 2.2), .9, B.mat('beludru', (.18, .02, .03), .9))
-    crown((0, 0, z), .55)
+    b0 = mark(); crown((0, 0, 0), .55); pivot(b0, (0, 0, z + 1.4 * (1 - ez(st_(0, .7)))), (0, 0, -.8 * (1 - ez(T))), origin=True)
     cl = B.mat('cengkeh', (.25, .09, .04), .6); nm = B.mat('pala', (.35, .2, .1), .45); mace = B.mat('fuli', (.6, .05, .03), .4)
     for i in range(160):
         a = rnd(0, TAU); r = rnd(.65, 1.2); p = (math.cos(a) * r, math.sin(a) * r * .8, z + rnd(0, .05))
@@ -825,7 +856,7 @@ def _():
 def _():
     sky_(1, 0, .15, 4); B.sun(15, 60, .8, (.7, .75, .9), 6)
     sea(amp=.9, c=(.01, .02, .03), storm=.8)
-    kora((0, 14, 1.5), math.radians(70), 1.1)
+    b0 = mark(); kora((0, 0, 0), math.radians(70), 1.1); pivot(b0, (0, 14 - 4 * T, 1.5 + .7 * math.sin(T * 9)), (.25 * math.sin(T * 7), .2 * math.sin(T * 9 + 1), 0), origin=True)
     fog(.012, (.4, .45, .55), 300, (0, 100, 0), .2)
     B.point((-30, 120, 60), 2e6, (.7, .8, 1), 3)
     cam((-3, -3, 2.6), (0, 18, 3), 30)
@@ -835,11 +866,11 @@ def _():
     sky_(-6, 30, .15, 1); B.sun(20, -40, .2, (.6, .7, 1), 1)
     terrain(80, 40, lambda x, y: math.sin(x * .2) * .1, (.25, .2, .15), (.4, .32, .22))
     sea(amp=.25, c=(.01, .015, .03), loc=(0, 40, -.3))
-    fire((0, 4, 0), 1.6)
+    fire((0, 4, 0), .6 + ez(T))
     for x in (-4, 4, -7, 7):
         B.cyl('obor', (x, 6, 0), (x, 6, 2.2), .05, B.wood('obor', (.1, .05, .02), (.2, .1, .05)), 8)
         sphere('api_obor', (x, 6, 2.4), .12, emit_mat('api', (1, .5, .15), 60), (1, 1, 1.8), 10); B.point((x, 6, 2.6), 150, (1, .55, .2), .2)
-    for i in range(6): person((rnd(-6, 6), rnd(6, 9), 0), rnd(-.3, .3), 1.7, pose='raise' if i % 2 else 'stand')
+    for i in range(6): person((rnd(-6, 6), rnd(6, 9), 0), rnd(-.3, .3), 1.7, pose='raise' if T > .2 + i * .12 else 'stand')
     cam((0, -4, 1.7), (0, 5, 2), 32)
 
 @scene('marimoi/s1')
@@ -848,7 +879,7 @@ def _():
     terrain(100, 40, lambda x, y: 0, (.12, .14, .05), (.26, .26, .1))
     st = B.noisy_mat('batu', (.3, .28, .25), (.5, .47, .42), 5, .85, .6)
     o = B.box('prasasti', (0, 4, 1.5), (4, .8, 3), st); displace(o, .03, .3)
-    font = bpy.data.curves.new('semboyan', 'FONT'); font.body = 'MARIMOI\nNGONE\nFUTURU'; font.size = .62; font.align_x = 'CENTER'; font.extrude = .03
+    font = bpy.data.curves.new('semboyan', 'FONT'); font.body = '\n'.join('MARIMOI NGONE FUTURU'.split()[:1 + int(min(2, T * 3))]); font.size = .62; font.align_x = 'CENTER'; font.extrude = .03
     t = ob('semboyan', font, B.mat('emas_pudar', (.8, .6, .25), .35, .8)); t.location = (0, 3.58, 2.2); t.rotation_euler = (math.pi / 2, 0, 0)
     palms(6, 0, 12, 10)
     cam((1.5, -3.5, 1.6), (0, 4, 1.7), 34)
@@ -858,8 +889,11 @@ def _():
     room((.2, .14, .09), (.3, .22, .14)); fm = B.wood('lantai', (.15, .08, .04), (.3, .18, .09), 2.)
     lidi = B.mat('lidi', (.55, .45, .25), .6); rope = B.noisy_mat('tali', (.4, .3, .15), (.55, .42, .22), 40, .9, .5)
     for i in range(90):
-        a = rnd(0, TAU); r = rnd(0, .14); B.cyl('lidi', (math.cos(a) * r - .2, -1.1, .22 + math.sin(a) * r), (math.cos(a) * r * 1.6 + .1, 1.2, .26 + math.sin(a) * r * 1.6), .006, lidi, 4)
-    torus('ikat', (-.15, -.6, .22), .16, .03, rope, (0, math.pi / 2, math.pi / 2))
+        a = rnd(0, TAU); r = rnd(0, .14); sx, sy, sa = rnd(-1.8, 1.8), rnd(-1.2, 1.2), rnd(0, TAU); k = ez(st_(i / 90 * .5, i / 90 * .5 + .35))
+        A = Vector((math.cos(a) * r - .2, -1.1, .22 + math.sin(a) * r)); Bv = Vector((math.cos(a) * r * 1.6 + .1, 1.2, .26 + math.sin(a) * r * 1.6))
+        c0 = Vector((sx, sy, .02)); d0 = Vector((math.cos(sa), math.sin(sa), 0)) * 1.15
+        B.cyl('lidi', c0 - d0 + (A - c0 + d0) * k, c0 + d0 + (Bv - c0 - d0) * k, .006, lidi, 4)
+    if T > .88: torus('ikat', (-.15, -.6, .22), .16, .03, rope, (0, math.pi / 2, math.pi / 2))
     B.cyl('lidi_patah', (1.0, -.8, .02), (1.2, .1, .02), .006, lidi, 4); B.cyl('lidi_patah', (1.25, .15, .02), (1.1, .9, .02), .006, lidi, 4)
     B.area((-2, -2, 3), (math.radians(45), 0, math.radians(-45)), 220, (1, .88, .7), 1.5); B.flat_world((.02, .015, .01), .3)
     cam((.3, -2.3, 1.3), (.2, .1, .15), 40, (2.6, 2.2))
@@ -876,9 +910,10 @@ def _():
         displace(sphere('karung', (x, y, 1.15), .45, sack, (.9, .9, 1.1), 16), .05, .2)
     for i in range(60): sphere('pala', (rnd(-.6, .4), rnd(-.8, -.2), .8), .06, nm, (1, 1, .85), 8)
     gm = B.mat('kuningan', (.85, .6, .25), .25, 1.)
-    B.cyl('timbangan', (.9, -.3, .78), (.9, -.3, 1.9), .04, gm, 8); B.cyl('lengan', (.4, -.3, 1.85), (1.4, -.3, 1.85), .025, gm, 8)
-    for x in (.45, 1.35): B.cyl('piring', (x, -.3, 1.4), (x, -.3, 1.43), .2, gm, 24)
-    galleon((10, 40, .2), math.radians(30), 1.2)
+    B.cyl('timbangan', (.9, -.3, .78), (.9, -.3, 1.9), .04, gm, 8); tl = .18 * math.sin(T * 5) * (1 - T)
+    B.cyl('lengan', (.4, -.3, 1.85 + tl), (1.4, -.3, 1.85 - tl), .025, gm, 8)
+    for x, dz in ((.45, tl), (1.35, -tl)): B.cyl('piring', (x, -.3, 1.4 + dz), (x, -.3, 1.43 + dz), .2, gm, 24)
+    galleon((14 - 6 * T, 46 - 10 * T, .2), math.radians(30), 1.2)
     cam((-.6, -4, 2), (0, 6, 1.4), 32)
 
 @scene('pala/s2')
@@ -892,15 +927,15 @@ def _():
     for i in range(12):
         p = (rnd(-2, 2), 6 + rnd(-2.6, -1.4), rnd(3.4, 5.5))
         sphere('buah', p, .28, skin, (1, 1, 1.1), 18)
-        if i % 4 == 0: sphere('fuli', (p[0], p[1] - .2, p[2]), .14, mace, (1, .6, 1.2), 12)
+        if T > .25 + (i % 6) * .1: sphere('fuli', (p[0], p[1] - .2, p[2]), .14, mace, (1, .6, 1.2), 12)
     cam((2.5, -2.5, 3.2), (0, 4.6, 4.4), 34, (5.2, 3.))
 
 @scene('pedang-tidore/s1')
 def _():
     room((.12, .08, .05), (.2, .14, .09))
     B.cyl('perisai', (0, 4.85, 2.4), (0, 4.75, 2.4), 1.2, B.wood('perisai', (.1, .05, .02), (.24, .12, .06), 4.), 48)
-    sword((-1.1, 4.55, 1.75), (math.radians(90), math.radians(-50), 0), .95)
-    sword((1.1, 4.5, 1.75), (math.radians(90), math.radians(-130), 0), .95)
+    k = ez(st_(.05, .7)); sword((-1.1, 4.55, 1.75), (math.radians(90), math.radians(lerp(-95, -50, k)), 0), .95)
+    sword((1.1, 4.5, 1.75), (math.radians(90), math.radians(lerp(-85, -130, k)), 0), .95)
     B.area((0, 1.5, 5), (math.radians(-30), 0, 0), 1600, (1, .85, .65), 1.); B.area((2, 1, 2.5), (0, math.radians(70), math.radians(60)), 200, (.8, .85, 1), 1.); B.flat_world((.02, .015, .01), .3)
     fog(.008, (1, .9, .8), 10, (0, 0, 2.5))
     cam((0, -1.5, 2.2), (0, 4.8, 2.4), 32)
@@ -919,14 +954,14 @@ def _():
     for i, t in enumerate('UTSB'):
         f = bpy.data.curves.new('h', 'FONT'); f.body = t; f.size = .9; f.align_x = 'CENTER'; f.align_y = 'CENTER'
         o = ob('huruf', f, gd); a = math.pi / 2 - i * math.pi / 2; o.location = (math.cos(a) * 7.5, math.sin(a) * 7.5, .02)
-    sword((-.1, 0, .1), (0, 0, math.radians(45)), 1.3); sword((.1, 0, .14), (0, 0, math.radians(135)), 1.3)
+    w = (1 - ez(T)) * 2.4; sword((-.1, 0, .1), (0, 0, math.radians(45) + w), 1.3); sword((.1, 0, .14), (0, 0, math.radians(135) - w), 1.3)
     terrain(120, 20, lambda x, y: -.12, (.3, .28, .22), (.4, .36, .28))
     cam((0, -11, 9), (0, 0, 0), 34)
 
 @scene('peta-indonesia/s1')
 def _():
     sky_(30, 180, .9, 1.2); B.sun(40, 180, 4, (1, .95, .88), 1.5)
-    relief_map(94, 142, -11, 7, 30)
+    relief_map(94, 142, -11, 7, 30); o = bpy.data.objects['peta']; o.scale.z = .05 + .95 * ez(st_(0, .55)); o.location.z = -.3 * (1 - ez(st_(0, .55)))
     cam((6, -20, 18), (5, 0, 0), 30)
 
 @scene('peta-indonesia/s2')
@@ -935,7 +970,8 @@ def _():
     P, sc = relief_map(124, 140, -9, 4, 16)
     gm = emit_mat('wilayah', (1, .75, .3), 6)
     for lo, la, r in ((128.2, 1, 1.4), (134, -2.5, 3), (129.5, -3.3, 1.2), (132.7, -5.7, .7), (130.6, -.6, .9)):
-        torus('wilayah', P(lo, la, .35), r * sc * .7, .015, gm, seg=(64, 6))
+        g = ez(st_(.1 + r * .1, .5 + r * .12))
+        if g > .03: torus('wilayah', P(lo, la, .35), r * sc * .7 * g, .015, gm, seg=(64, 6))
     cam((-1, -15, 6), (1, 1, 0), 30)
 
 @scene('peta-indonesia/s3')
@@ -943,8 +979,8 @@ def _():
     sky_(6, 80, 1., 1.6); B.sun(6, 80, 4, (1, .7, .45), 1)
     terrain(160, 40, lambda x, y: 0, (.12, .14, .06), (.26, .24, .12))
     for i in range(46):
-        x, y = rnd(-9, 9), rnd(2, 16); person((x, y, 0), rnd(-.4, .4), rnd(1.5, 1.8), pose='raise' if i % 3 == 0 else 'stand')
-        if i % 3 == 0:
+        x, y = rnd(-9, 9), rnd(2, 16); up = i % 3 == 0 and T > .1 + (i / 46) * .6; person((x, y, 0), rnd(-.4, .4), rnd(1.5, 1.8), pose='raise' if up else 'stand')
+        if up:
             B.cyl('tongkat', (x + .3, y, 1.9), (x + .3, y, 2.8), .012, B.mat('kayu', (.4, .3, .2), .6), 4)
             flag(Vector((x + .3, y, 2.55)), .45, .3, (.75, .03, .03), (.92, .9, .86), .05)
     cam((0, -6, 1.6), (0, 8, 2.2), 30)
@@ -959,7 +995,7 @@ def _():
     cr = B.noisy_mat('koral', (.6, .25, .3), (.9, .55, .4), 8, .8, .8)
     for i in range(40): displace(sphere('koral', (rnd(-8, 8), rnd(4, 24), -5.6), rnd(.3, .9), cr, (1, 1, .7), 10), .2, .3)
     fm = B.mat('ikan', (.8, .75, .4), .3, .5)
-    for i in range(40): sphere('ikan', (rnd(-5, 5), rnd(6, 16), rnd(-3, 1)), .1, fm, (2.4, .5, 1), 10)
+    for i in range(40): sphere('ikan', ((rnd(-5, 5) + 8 * T + 5) % 10 - 5, rnd(6, 16), rnd(-3, 1) + .3 * math.sin(T * 8 + i)), .1, fm, (2.4, .5, 1), 10)
     fog(.03, (.3, .65, .8), 80, (0, 10, 0), .6)
     plane('permukaan', (0, 10, 6), (120, 120), water_mat((.1, .3, .4), .1), (math.pi, 0, 0))
     cam((4, -4, -2.5), (0, 14, -3.5), 30)
@@ -975,7 +1011,9 @@ def _():
     for i in range(900):
         a = rnd(0, TAU); r = 3 * rnd(0, 1) ** .5
         sphere('bunga', (-1 + math.cos(a) * r, 2 + math.sin(a) * r, 3.4 + rnd(0, 1.4) * (1 - r / 3.6)), rnd(.07, .16), pk, seg=8)
-    for i in range(150): sphere('kelopak', (rnd(-4, 3), rnd(-1, 4), .32), .04, pk, (1, .7, .2), 6)
+    for i in range(220):
+        q = (rnd(-4, 3), rnd(-1, 4), rnd(0, 1)); zz = 4.2 - ((q[2] + T * 1.5) % 1.2) / 1.2 * 3.9
+        sphere('kelopak', (q[0] + .4 * math.sin(T * 6 + i), q[1], zz), .04, pk, (1, .7, .2), 6)
     palms(3, 5, 4, 2, .3)
     cam((2.5, -4.5, 1.6), (-.6, 2, 2.8), 30)
 
@@ -983,9 +1021,9 @@ def _():
 def _():
     sky_(2, -90, 1., 2.5); B.sun(2, -90, 3.5, (1, .6, .35), 1.)
     sea(amp=.3)
-    kora((1.6, 2.2, .1), math.radians(80), .9)
+    kora((1.6, 3.6 + 6 * T, .1 + .08 * math.sin(T * 10)), math.radians(80), .9)
     blob_island((0, 220, -.5), 70, 15, 9, B.noisy_mat('pulau', (.03, .05, .02), (.08, .1, .05), 3))
-    cam((-.6, -2, 3.2), (0, 60, 2.4), 30)
+    cam((-.6, -2 + 6 * T, 3.2), (0, 60, 2.4), 30, dolly=0, orbit=.1)
 
 @scene('toadore/s2')
 def _():
@@ -996,7 +1034,7 @@ def _():
     fm = B.mat('jejak', (.45, .38, .28), 1.)
     for i in range(16):
         t = i / 15; x = -1 + 3 * t + (.18 if i % 2 else -.18); y = -2 + 9 * t
-        sphere('jejak', (x, y, .02 * y + .01), .1, fm, (1, 1.8, .1), 8)
+        if T * 1.15 > t: sphere('jejak', (x, y, .02 * y + .01), .1, fm, (1, 1.8, .1), 8)
     hut((3, 12, .2), -.3); palms(8, 2, 13, 7, .2)
     cam((-1.5, -6, 2.2), (1, 6, 1), 32)
 
@@ -1010,7 +1048,7 @@ def _():
         x, y = rnd(-20, 20), rnd(-2, 40)
         if abs(x) < 3.5: continue
         leafy_tree((x, y, 0), rnd(8, 14), rnd(2, 3.5), tm, lm, 6)
-    for i in range(6): person((-2.8 + (i % 2) * .3, 2 + i * 1.4, .1), math.pi / 2 + .1, rnd(1.4, 1.8), pose='walk')
+    for i in range(6): person((-2.8 + (i % 2) * .3, 2 + i * 1.4 + 4 * T, .1), math.pi / 2 + .1, rnd(1.4, 1.8), pose='walk')
     fog(.03, (.9, .9, .85), 90, (0, 10, 0), .5)
     cam((-3.5, -5, 1.8), (-1, 10, 2), 30)
 
@@ -1021,19 +1059,36 @@ def _():
     tm = B.wood('tiang', (.15, .08, .04), (.3, .18, .09), 4.)
     posts = [(-2.6, 2), (-.9, 3), (.9, 3), (2.6, 2)]
     for x, y in posts: B.cyl('tonggak', (x, y, 0), (x, y, 1.6), .2, tm, 14); displace(sphere('batu', (x, y - .4, 0), .4, B.noisy_mat('batu', (.3, .28, .25), (.5, .46, .4), 5), (1, 1, .5), 12), .1, .3)
-    chain([(posts[0][0], posts[0][1], 1.3), (-1.75, 2.2, .7), (posts[1][0], posts[1][1], 1.3), (0, 2.8, .7), (posts[2][0], posts[2][1], 1.3), (1.75, 2.2, .7), (posts[3][0], posts[3][1], 1.3)], .14, .04)
+    sg = lerp(.15, 1.15, ez(st_(.1, .8)))
+    chain([(posts[0][0], posts[0][1], 1.3), (-1.75, 2.2, sg), (posts[1][0], posts[1][1], 1.3), (0, 2.8, sg), (posts[2][0], posts[2][1], 1.3), (1.75, 2.2, sg), (posts[3][0], posts[3][1], 1.3)], .14, .04)
     cam((0, -3.8, 1.5), (0, 2.6, .9), 34, (5.5, 4))
 
 
 # ---------------------------------------------------------------- utama
+NF = int(os.environ.get('FRAMES', '1'))
 def run(key, samples, scale):
-    reset(samples, scale)
-    S[key]()
+    global T
     slug, ch = key.split('/')
     out = os.path.join(ROOT, slug, 'plates'); os.makedirs(out, exist_ok=True)
-    if os.environ.get('NORENDER'): print('ok', key, flush=True); return
-    bpy.context.scene.render.filepath = os.path.join(out, ch + '.jpg')
-    bpy.ops.render.render(write_still=True); print('rendered', key, flush=True)
+    for f in range(NF):
+        T = f / max(1, NF - 1) if NF > 1 else .5
+        reset(samples, scale); S[key]()
+        if os.environ.get('NORENDER'): continue
+        bpy.context.scene.render.filepath = os.path.join(out, f'{ch}.jpg' if NF == 1 else f'{ch}_{f:02d}.jpg')
+        bpy.ops.render.render(write_still=True)
+    if NF > 1 and not os.environ.get('NORENDER'): atlas(out, ch)
+    print('rendered', key, flush=True)
+
+
+def atlas(out, ch):
+    """gabungkan frame menjadi satu lembar sprite (4 kolom) untuk halaman"""
+    from PIL import Image
+    fs = [os.path.join(out, f'{ch}_{f:02d}.jpg') for f in range(NF)]; ims = [Image.open(f) for f in fs]
+    w, h = ims[0].size; cols = 4; rows = (NF + cols - 1) // cols
+    sh = Image.new('RGB', (w * cols, h * rows))
+    for i, im in enumerate(ims): sh.paste(im, ((i % cols) * w, (i // cols) * h))
+    sh.save(os.path.join(out, f'{ch}.jpg'), quality=82, optimize=True, progressive=True)
+    for f in fs: os.remove(f)
 
 
 if __name__ == '__main__':

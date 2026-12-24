@@ -1084,7 +1084,7 @@ def atlas(out, ch):
     """gabungkan frame menjadi satu lembar sprite (4 kolom) untuk halaman"""
     from PIL import Image
     fs = [os.path.join(out, f'{ch}_{f:02d}.jpg') for f in range(NF)]; ims = [Image.open(f) for f in fs]
-    w, h = ims[0].size; cols = 4; rows = (NF + cols - 1) // cols
+    w, h = ims[0].size; cols = 8 if NF > 16 else 4; rows = (NF + cols - 1) // cols
     sh = Image.new('RGB', (w * cols, h * rows))
     for i, im in enumerate(ims): sh.paste(im, ((i % cols) * w, (i // cols) * h))
     sh.save(os.path.join(out, f'{ch}.jpg'), quality=82, optimize=True, progressive=True)

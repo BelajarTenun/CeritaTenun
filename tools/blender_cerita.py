@@ -37,7 +37,7 @@ def pivot(before, loc, rot=(0, 0, 0), scale=1, origin=False):
 
 
 # ---------------------------------------------------------------- dasar
-AKS = []; CAMF = [10.]
+AKS = []; CAMF = [10.]; HDCAM = True
 def reset(samples, scale):
     R.seed(3); AKS.clear()
     sc = B.reset(samples, scale)
@@ -448,6 +448,7 @@ def relief_map(lon0, lon1, lat0, lat1, width, hi=None, sea_c=(.02, .08, .14)):
 # ---------------------------------------------------------------- adegan
 def cam(loc, look, lens=35, dof=None, dolly=.14, orbit=.16):
     L, K = Vector(loc), Vector(look); k = ez(T)
+    if HDCAM: dolly = 0; k = .5  # mode HD: kamera diam, gerak 3D dibuat di halaman
     L = L + (K - L) * dolly * k
     a = (k - .5) * orbit; d = L - K; L = K + Vector((d.x * math.cos(a) - d.y * math.sin(a), d.x * math.sin(a) + d.y * math.cos(a), d.z))
     c = B.camera(tuple(L), look, lens); CAMF[0] = (K - L).length
@@ -683,7 +684,7 @@ def _():
     b0 = mark(); crown((0, 0, 0), .7); pivot(b0, (0, 0, z + .12 + .25 * ez(st_(.1, .7))), (0, 0, T * 1.4), origin=True); aksi(b0, 'xf')
     B.area((0, -1.5, 3.5), (math.radians(25), 0, 0), 260, (1, .85, .65), .8); B.point((1.5, 1.5, 2), 30, (.6, .7, 1), .5)
     B.flat_world((.005, .004, .003), .2); fog(.03, (1, .9, .8), 10, (0, 0, 2.5))
-    cam((0, -2.8, z + .55), (0, 0, z + .35), 50, (2.8, 2.2))
+    cam((0, -3.6, z + .9), (0, 0, z + .55), 42, (3.6, 2.2))
 
 @scene('barakati/s2')
 def _():
@@ -729,11 +730,11 @@ def _():
     room((.18, .12, .08), (.28, .2, .13), 10, 5)
     m = kain('bunga-nenek-jaenab')
     B.cyl('galah', (-1.6, 2, 2.4), (1.6, 2, 2.4), .04, B.wood('bambu', (.4, .32, .15), (.6, .5, .25)), 10)
-    A = mark(); o = plane('kain_tua', (0, 2, 1.45), (2.4, 1.9), m, (math.pi / 2 + .12 * math.sin(T * 8), 0, .05 * math.sin(T * 5)), 30); displace(o, .06, .6); aksi(A, 'xf')
+    A = mark(); o = plane('kain_tua', (0, 2, 1.45), (2.4, 1.9), m, (math.pi / 2 + .12 * math.sin(T * 8), 0, .05 * math.sin(T * 5)), 30); displace(o, .06, .6); aksi(A, 'xf', rot=True)
     B.box('jendela', (-4.9, 1, 2.6), (.3, 1.4, 1.6), emit_mat('cahaya', (1, .85, .6), 3))
     B.area((-4.6, 1, 2.6), (0, math.radians(-90), 0), 600, (1, .82, .6), 1.4)
     B.flat_world((.02, .015, .01), .3); fog(.05, (1, .92, .8), 10, (0, 0, 2.5))
-    cam((1.6, -2.8, 1.6), (0, 2, 1.5), 34)
+    cam((2.4, -4.6, 1.7), (0, 2, 1.5), 32)
 
 @scene('bunga-nenek-jaenab/s2')
 def _():
@@ -760,7 +761,7 @@ def _():
     A = mark()
     for lo, la in ((128.2, 1), (127.6, -.6)): sphere('penanda', P(lo, la, .5), .1 * (1 + .6 * abs(math.sin(T * 9))), emit_mat('titik', (.4, 1, .7), 25), seg=12)
     aksi(A, 'xf')
-    cam((0, -12, 5), (.3, 1, 0), 30)
+    cam((0, -14, 9), (.3, .5, 0), 30)
 
 @scene('burung-bidadari/s2')
 def _():
@@ -777,7 +778,7 @@ def _():
     tube('ekor', [(0, .1, 2), (0, .3, 1.6), (0, .35, 1.2)], .05, br, 8, .02)
     lm = B.noisy_mat('daun', (.03, .09, .02), (.1, .22, .05), 6, .6, .3)
     for i in range(40): sphere('latar', (rnd(-12, 12), rnd(6, 20), rnd(-2, 8)), rnd(1, 2.5), lm, seg=10)
-    cam((.8, -4.2, 2.5), (0, 0, 2.4), 55, (4.25, 2.))
+    cam((1., -5.6, 2.6), (0, 0, 2.45), 42, (5.7, 2.))
 
 @scene('gamode-mabunga/s1')
 def _():
@@ -813,7 +814,7 @@ def _():
         B.cyl('gulungan', (1.6 + i * .25, -.6, .0), (1.6 + i * .25, -.6, .3), .09, B.mat('g', c, .7), 16)
     B.box('jendela', (-4.9, 0, 2.4), (.3, 1.6, 1.6), emit_mat('cahaya', (1, .9, .7), 3))
     B.area((-4.5, 0, 2.4), (0, math.radians(-90), 0), 900, (1, .9, .75), 2.); B.area((1.5, -3, 3), (math.radians(40), 0, math.radians(25)), 250, (1, .9, .8), 2.); B.flat_world((.03, .025, .02), .6)
-    cam((1.8, -3.2, 1.7), (0, -.3, 1.1), 36, (3.4, 2.6))
+    cam((2.6, -4.6, 2.1), (0, -.3, 1.), 32, (5.1, 2.6))
 
 @scene('jou-kota/s1')
 def _():
@@ -826,7 +827,7 @@ def _():
     crown((0, 0, 3.08), .18)
     B.area((0, -1, 5.5), (math.radians(15), 0, 0), 30 + 400 * ez(st_(0, .6)), (1, .9, .75), .6); B.point((-3, -3, 3), 20, (.6, .7, 1), 1)
     B.flat_world((.003, .003, .004), .1)
-    cam((1.3, -4, 2.1), (0, 0, 2.1), 38)
+    cam((1.6, -5.4, 2.3), (0, 0, 2.2), 34)
 
 @scene('jou-kota/s2')
 def _():
@@ -857,7 +858,7 @@ def _():
     A = mark(); galleon((-.75 + .5 * T, -.25 - .1 * T, z + .1), .5 + .3 * T, .12); aksi(A, 'xf')
     candle((.8, .4, z)); B.area((-2, -2, 3), (math.radians(45), 0, math.radians(-45)), 160, (1, .85, .65), 1.4)
     B.flat_world((.01, .008, .006), .2)
-    cam((.3, -2.6, z + .95), (0, 0, z + .6), 45, (2.6, 2.4))
+    cam((.4, -3.6, z + 1.2), (0, 0, z + .6), 40, (3.7, 2.4))
 
 @scene('mahkota/s2')
 def _():
@@ -871,7 +872,7 @@ def _():
         else:
             d = Vector((rnd(-1, 1), rnd(-1, 1), 0)).normalized() * .1; B.cyl('cengkeh', p, Vector(p) + d, .012, cl, 5)
     B.area((0, -1.6, 3.4), (math.radians(25), 0, 0), 240, (1, .85, .6), .8); B.flat_world((.004, .003, .002), .2)
-    cam((0, -2.4, z + 1.1), (0, 0, z + .35), 45, (2.65, 2.4))
+    cam((0, -3.2, z + 1.5), (0, 0, z + .45), 42, (3.5, 2.4))
 
 @scene('marasante/s1')
 def _():
@@ -917,11 +918,11 @@ def _():
         Av = Vector((math.cos(a) * r - .2, -1.1, .22 + math.sin(a) * r)); Bv = Vector((math.cos(a) * r * 1.6 + .1, 1.2, .26 + math.sin(a) * r * 1.6))
         c0 = Vector((sx, sy, .02)); d0 = Vector((math.cos(sa), math.sin(sa), 0)) * 1.15
         B.cyl('lidi', c0 - d0 + (Av - c0 + d0) * k, c0 + d0 + (Bv - c0 - d0) * k, .006, lidi, 4)
-    aksi(A, 'xf')
+    pass  # lidi: tampil terikat di latar
     if T > .88: torus('ikat', (-.15, -.6, .22), .16, .03, rope, (0, math.pi / 2, math.pi / 2))
     B.cyl('lidi_patah', (1.0, -.8, .02), (1.2, .1, .02), .006, lidi, 4); B.cyl('lidi_patah', (1.25, .15, .02), (1.1, .9, .02), .006, lidi, 4)
     B.area((-2, -2, 3), (math.radians(45), 0, math.radians(-45)), 220, (1, .88, .7), 1.5); B.flat_world((.02, .015, .01), .3)
-    cam((.3, -2.3, 1.3), (.2, .1, .15), 40, (2.6, 2.2))
+    cam((.4, -3.4, 2.4), (.1, 0, .1), 38, (4., 2.4))
 
 @scene('pala/s1')
 def _():
@@ -939,7 +940,7 @@ def _():
     B.cyl('lengan', (.4, -.3, 1.85 + tl), (1.4, -.3, 1.85 - tl), .025, gm, 8)
     for x, dz in ((.45, tl), (1.35, -tl)): B.cyl('piring', (x, -.3, 1.4 + dz), (x, -.3, 1.43 + dz), .2, gm, 24)
     A = mark(); galleon((14 - 6 * T, 46 - 10 * T, .2), math.radians(30), 1.2); aksi(A, 'xf')
-    cam((-.6, -4, 2), (0, 6, 1.4), 32)
+    cam((-.8, -7, 2.6), (0, 6, 1.3), 30)
 
 @scene('pala/s2')
 def _():
@@ -953,14 +954,14 @@ def _():
         p = (rnd(-2, 2), 6 + rnd(-2.6, -1.4), rnd(3.4, 5.5))
         sphere('buah', p, .28, skin, (1, 1, 1.1), 18)
         if T > .25 + (i % 6) * .1: sphere('fuli', (p[0], p[1] - .2, p[2]), .14, mace, (1, .6, 1.2), 12)
-    cam((2.5, -2.5, 3.2), (0, 4.6, 4.4), 34, (5.2, 3.))
+    cam((7, -10, 4.2), (0, 5, 4.6), 30, (15.6, 3.))
 
 @scene('pedang-tidore/s1')
 def _():
     room((.12, .08, .05), (.2, .14, .09))
     B.cyl('perisai', (0, 4.85, 2.4), (0, 4.75, 2.4), 1.2, B.wood('perisai', (.1, .05, .02), (.24, .12, .06), 4.), 48)
-    A = mark(); k = ez(st_(.05, .7)); sword((-1.1, 4.55, 1.75), (math.radians(90), math.radians(lerp(-95, -50, k)), 0), .95); aksi(A, 'xf')
-    A = mark(); sword((1.1, 4.5, 1.75), (math.radians(90), math.radians(lerp(-85, -130, k)), 0), .95); aksi(A, 'xf')
+    A = mark(); k = ez(st_(.05, .7)); sword((-1.1, 4.55, 1.75), (math.radians(90), math.radians(lerp(-95, -50, k)), 0), .95); aksi(A, 'xf', rot=True)
+    A = mark(); sword((1.1, 4.5, 1.75), (math.radians(90), math.radians(lerp(-85, -130, k)), 0), .95); aksi(A, 'xf', rot=True)
     B.area((0, 1.5, 5), (math.radians(-30), 0, 0), 1600, (1, .85, .65), 1.); B.area((2, 1, 2.5), (0, math.radians(70), math.radians(60)), 200, (.8, .85, 1), 1.); B.flat_world((.02, .015, .01), .3)
     fog(.008, (1, .9, .8), 10, (0, 0, 2.5))
     cam((0, -1.5, 2.2), (0, 4.8, 2.4), 32)
@@ -980,8 +981,8 @@ def _():
         f = bpy.data.curves.new('h', 'FONT'); f.body = t; f.size = .9; f.align_x = 'CENTER'; f.align_y = 'CENTER'
         o = ob('huruf', f, gd); a = math.pi / 2 - i * math.pi / 2; o.location = (math.cos(a) * 7.5, math.sin(a) * 7.5, .02)
     w = (1 - ez(T)) * 2.4
-    A = mark(); sword((-.1, 0, .1), (0, 0, math.radians(45) + w), 1.3); aksi(A, 'xf')
-    A = mark(); sword((.1, 0, .14), (0, 0, math.radians(135) - w), 1.3); aksi(A, 'xf')
+    A = mark(); sword((-.1, 0, .1), (0, 0, math.radians(45) + w), 1.3); aksi(A, 'xf', rot=True)
+    A = mark(); sword((.1, 0, .14), (0, 0, math.radians(135) - w), 1.3); aksi(A, 'xf', rot=True)
     terrain(120, 20, lambda x, y: -.12, (.3, .28, .22), (.4, .36, .28))
     cam((0, -11, 9), (0, 0, 0), 34)
 
@@ -1054,7 +1055,7 @@ def _():
     sea(amp=.3)
     A = mark(); kora((1.6, 3.6 + 6 * T, .1 + .08 * math.sin(T * 10)), math.radians(80), .9); aksi(A, 'xf')
     blob_island((0, 220, -.5), 70, 15, 9, B.noisy_mat('pulau', (.03, .05, .02), (.08, .1, .05), 3))
-    cam((-.6, -2 + 6 * T, 3.2), (0, 60, 2.4), 30, dolly=0, orbit=.1)
+    cam((-.6, 1, 3.2), (0, 60, 2.4), 30, dolly=0, orbit=.1)
 
 @scene('toadore/s2')
 def _():
@@ -1118,11 +1119,11 @@ def measure(a):
     x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts); y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
     roots = [o for o in a['objs'] if o.parent not in a['objs'] and o.type == 'EMPTY'] or ([a['objs'][0]] if len(a['objs']) == 1 else [])
     ang = 0.
-    if roots:
+    if roots and a.get('rot'):
         M = roots[0].matrix_world; p0 = world_to_camera_view(sc, cam, M @ Vector((0, 0, 0))); p1 = world_to_camera_view(sc, cam, M @ Vector((1, 0, 0)))
         ang = math.atan2(-(p1.y - p0.y) * H, (p1.x - p0.x) * W)
     cw = sum(ws, Vector()) / len(ws); z = (cw - cam.matrix_world.translation).length
-    return [(x0 + x1) / 2, (y0 + y1) / 2, ang, math.hypot((x1 - x0) * W, (y1 - y0) * H), z, [x0, y0, x1, y1]]
+    return [sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts), ang, math.hypot((x1 - x0) * W, (y1 - y0) * H), z, [x0, y0, x1, y1]]
 
 
 def depth_pass(path):
@@ -1156,6 +1157,12 @@ def run(key, samples, scale):
             if len(tracks) <= i: tracks.append([])
             tracks[i].append(measure(a))
     if os.environ.get('NORENDER'): print('ok', key, len(AKS), flush=True); return
+    if os.environ.get('TRACKS'):  # hanya perbarui lintasan aksi di manifest yang sudah ada
+        jp = os.path.join(out, ch + '.json'); man = json.load(open(jp))
+        for e in man['aksi']:
+            i = int(e['f'].rsplit('_a', 1)[1].split('.')[0]); ref = tracks[i][-1]
+            e['tr'] = [[0, 0, 0, 0, 0] if m is None else [round(m[0] - ref[0], 4), round(m[1] - ref[1], 4), round(m[2] - ref[2], 4), round(m[3] / max(1e-6, ref[3]), 4), 1] for m in tracks[i]]
+        json.dump(man, open(jp, 'w')); print('tracks', key, flush=True); return
     from PIL import Image
     T = 1.; sc = reset(samples, scale); S[key]()
     for a in AKS:

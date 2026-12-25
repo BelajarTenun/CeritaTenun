@@ -282,7 +282,7 @@ def hut(loc, rot, w=2.4, d=2, h=1.5, stilt=1.1, sc=1.):
     return P
 
 
-def galleon(loc, rot, s=1.):
+def galleon(loc, rot, s=1., bare=False):
     """kapal layar Eropa abad ke-16: lambung lengkung halus, kastil buritan, tiga tiang dengan layar menggembung dan tali-temali"""
     hw = B.wood('lambung', (.09, .05, .025), (.2, .11, .05), 4.); dk = B.wood('dek', (.3, .2, .1), (.45, .32, .18))
     sm = B.noisy_mat('layar', (.72, .65, .52), (.88, .82, .7), 3, .95, .2); rope = B.mat('tali', (.08, .06, .04), .9)
@@ -314,9 +314,9 @@ def galleon(loc, rot, s=1.):
     for sd in (-1, 1):
         for k in range(6): B.box('meriam', P(-1.2 + k * .55, sd * .93, .55), (.16 * s, .04 * s, .14 * s), pm, (0, 0, rot))
     tops = []
-    for mx, mh in ((-1.3, 3.4), (.35, 4.6), (1.8, 3.6)):
+    for mx, mh in (((-1.3, 3.4), (.35, 4.6), (1.8, 3.6)) if not bare else ((.35, 2.),)):
         top = P(mx, 0, .9 + mh); tops.append(top); B.cyl('tiang', P(mx, 0, .9), top, .065 * s, hw, 10)
-        for f, wd, hh in ((.3, 2.1, .34), (.66, 1.55, .26)):
+        for f, wd, hh in ((.3, 2.1, .34), (.66, 1.55, .26)) if not bare else ():
             zc = .9 + mh * (f + hh / 2)
             B.cyl('palang', P(mx, -wd / 2 - .1, zc + mh * hh / 2), P(mx, wd / 2 + .1, zc + mh * hh / 2), .03 * s, hw, 6)
             g = bmesh.new(); bmesh.ops.create_grid(g, x_segments=12, y_segments=12, size=.5)
@@ -327,6 +327,7 @@ def galleon(loc, rot, s=1.):
             so.modifiers.new('s', 'SOLIDIFY').thickness = .01
         for sd in (-1, 1):
             for k in (-.3, .3): B.cyl('tali', top, P(mx + k, sd * .95, 1.), .006 * s, rope, 4)
+    if bare: return
     B.cyl('cucur', P(2.6, 0, 1.3), P(4.1, 0, 2.0), .05 * s, hw, 8)
     B.cyl('tali', P(4.1, 0, 2.0), tops[2], .006 * s, rope, 4); B.cyl('tali', tops[2], tops[1], .006 * s, rope, 4); B.cyl('tali', tops[1], tops[0], .006 * s, rope, 4)
     for t_ in tops[1:2]: flag(t_ + Vector((0, 0, .05)), .7 * s, .4 * s, (.7, .1, .1), (.85, .75, .2), .05)
@@ -458,10 +459,28 @@ def candle(loc, h=.35):
 
 
 def fire(loc, s=1.):
-    em = emit_mat('api', (1, .45, .1), 40); em2 = emit_mat('api2', (1, .8, .4), 80)
-    for i in range(14):
-        a = rnd(0, TAU); r = rnd(0, .35) * s
-        cone('lidah', (loc[0] + math.cos(a) * r, loc[1] + math.sin(a) * r, loc[2] + .4 * s), .16 * s, .0, rnd(.6, 1.4) * s * (1 + .3 * math.sin(T * 40 + i * 2.1)), em if i % 3 else em2, 10, (rnd(-.2, .2), rnd(-.2, .2), 0))
+    em2 = emit_mat('api2', (1, .8, .4), 80)
+    fm = bpy.data.materials.new('api_volume'); fm.use_nodes = True; nt = fm.node_tree; nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial'); pv = nt.nodes.new('ShaderNodeVolumePrincipled')
+    tc = nt.nodes.new('ShaderNodeTexCoord'); sx = nt.nodes.new('ShaderNodeSeparateXYZ'); nz = nt.nodes.new('ShaderNodeTexNoise')
+    g2 = nt.nodes.new('ShaderNodeVectorMath'); g2.operation = 'MULTIPLY_ADD'; g2.inputs[1].default_value = (2, 2, 2); g2.inputs[2].default_value = (-1, -1, -1); nt.links.new(tc.outputs['Generated'], g2.inputs[0])
+    nz.noise_dimensions = '4D'; nz.inputs['W'].default_value = T * 6 + loc[0]; nz.inputs['Scale'].default_value = 3.; nz.inputs['Detail'].default_value = 8
+    nt.links.new(g2.outputs[0], nz.inputs['Vector']); nt.links.new(g2.outputs[0], sx.inputs[0])
+    # bentuk: lebar mengecil ke atas, pudar di puncak
+    rad = nt.nodes.new('ShaderNodeVectorMath'); rad.operation = 'LENGTH'; mul = nt.nodes.new('ShaderNodeVectorMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = (1, 1, 0)
+    nt.links.new(g2.outputs[0], mul.inputs[0]); nt.links.new(mul.outputs[0], rad.inputs[0])
+    h01 = nt.nodes.new('ShaderNodeMapRange'); h01.inputs[1].default_value = -1; h01.inputs[2].default_value = 1; nt.links.new(sx.outputs[2], h01.inputs[0])
+    wid = nt.nodes.new('ShaderNodeMath'); wid.operation = 'MULTIPLY_ADD'; wid.inputs[1].default_value = -.85; wid.inputs[2].default_value = 1.; nt.links.new(h01.outputs[0], wid.inputs[0])
+    shp = nt.nodes.new('ShaderNodeMath'); shp.operation = 'SUBTRACT'; nt.links.new(wid.outputs[0], shp.inputs[0]); nt.links.new(rad.outputs[1], shp.inputs[1])
+    nn = nt.nodes.new('ShaderNodeMath'); nn.operation = 'MULTIPLY_ADD'; nn.inputs[1].default_value = 1.1; nn.inputs[2].default_value = -.75
+    nt.links.new(nz.outputs['Fac'], nn.inputs[0])
+    sm_ = nt.nodes.new('ShaderNodeMath'); sm_.operation = 'ADD'; nt.links.new(shp.outputs[0], sm_.inputs[0]); nt.links.new(nn.outputs[0], sm_.inputs[1])
+    den = nt.nodes.new('ShaderNodeMath'); den.operation = 'MULTIPLY'; den.use_clamp = True; den.inputs[1].default_value = 4.; nt.links.new(sm_.outputs[0], den.inputs[0])
+    tmp = nt.nodes.new('ShaderNodeMapRange'); tmp.inputs[3].default_value = 900; tmp.inputs[4].default_value = 1900; nt.links.new(den.outputs[0], tmp.inputs[0])
+    pv.inputs['Density'].default_value = 0; bi = nt.nodes.new('ShaderNodeMath'); bi.operation = 'MULTIPLY'; bi.inputs[1].default_value = 6.; nt.links.new(den.outputs[0], bi.inputs[0]); nt.links.new(bi.outputs[0], pv.inputs['Blackbody Intensity'])
+    nt.links.new(tmp.outputs[0], pv.inputs['Temperature'])
+    nt.links.new(pv.outputs[0], out.inputs['Volume'])
+    fl = B.box('api', (loc[0], loc[1], loc[2] + .95 * s), (1.1 * s, 1.1 * s, 1.9 * s), fm)
     wm = B.wood('kayu_bakar', (.05, .03, .02), (.15, .08, .04))
     for i in range(6):
         a = i / 6 * TAU; B.cyl('kayu', (loc[0] + math.cos(a) * .7 * s, loc[1] + math.sin(a) * .7 * s, loc[2]), (loc[0], loc[1], loc[2] + .5 * s), .07 * s, wm, 8)
@@ -673,12 +692,12 @@ def _():
     skin = B.noisy_mat('kulit_pala', (.65, .6, .25), (.85, .78, .4), 12, .55, .2); flesh = B.mat('daging', (.92, .88, .7), .7)
     for sd in (-1, 1):
         A = mark()
-        o = sphere('belahan', (sd * .2, 0, 1.15), .5, skin, (1, 1, 1.1), 32); bpy.context.view_layer.objects.active = o
+        o = sphere('belahan', (sd * .2, 0, 1.15), .5, skin, (1, 1, 1.15), 48); bpy.context.view_layer.objects.active = o
         bm = bmesh.new(); bm.from_mesh(o.data)
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x * sd < 0], context='VERTS'); bm.to_mesh(o.data); bm.free()
         k = ez(st_(.1, .75)); o.modifiers.new('s', 'SOLIDIFY').thickness = .08; o.location.x = sd * .2 * k; o.rotation_euler = (0, 0, sd * .6 * k)
         aksi(A, 'xf')
-    sphere('biji', (0, 0, 1.15), .28, B.mat('biji', (.12, .05, .02), .3), seg=24)
+    sphere('biji', (0, 0, 1.15), .28, B.noisy_mat('biji', (.08, .035, .015), (.2, .09, .04), 25, .25, .3), (1, 1, 1.12), 32)
     mace = B.mat('fuli', (.65, .02, .02), .35)
     for i in range(10):
         a = i / 10 * TAU; tube('fuli', [(math.cos(a) * .05, math.sin(a) * .05, .87), (math.cos(a) * .29, math.sin(a) * .29, 1.05), (math.cos(a + .5) * .3, math.sin(a + .5) * .3, 1.25), (0, 0, 1.44)], .025, mace, 6)
@@ -822,8 +841,9 @@ def _():
     A = mark()
     for i in range(600):
         a = rnd(0, TAU); r = 3.2 * rnd(0, 1) ** .5
-        q = (math.cos(a) * r, 6 + math.sin(a) * r, 5.4 + rnd(0, 1.4) * (1 - r / 4)); rr = rnd(.1, .22); g = 1 if i % 3 == 0 else ez(st_(i / 600 * .6, i / 600 * .6 + .35))
-        if g > .02: sphere('bunga' if i % 3 else 'daun', q, rr * g, fl if i % 3 else lf, (1, 1, .8), 8)
+        q = (math.cos(a) * r, 6 + math.sin(a) * r, 5.4 + rnd(0, 1.4) * (1 - r / 4)); rr = rnd(.05, .12); g = 1 if i % 3 == 0 else ez(st_(i / 600 * .6, i / 600 * .6 + .35))
+        if i % 40 == 0: clump('daun', q, .8, lf, .7, .45)
+        if g > .02: sphere('bunga' if i % 3 else 'daun', q, rr * g, fl if i % 3 else lf, (1, 1, .8), 6)
     aksi(A, 'xf')
     cam((5, -6, 2), (0, 6, 3.6), 30)
 
@@ -840,15 +860,25 @@ def _():
 def _():
     sky_(25, 40, .7, 2); B.sun(25, 40, 4, (1, .95, .8), 2)
     bm_ = B.wood('dahan', (.1, .07, .04), (.22, .15, .09), 8.); tube('dahan', [(-3, 0, 1.5), (0, 0, 1.8), (3, 0, 2.1)], .07, bm_)
-    br = B.mat('cokelat', (.22, .14, .07), .6); gr = B.mat('perisai', (.02, .45, .25), .2, .5); pu = B.mat('mahkota', (.25, .1, .4), .25, .5); wt = B.mat('bulu_putih', (.95, .95, .93), .6)
-    sphere('badan', (0, 0, 2.15), .22, br, (1, .85, 1.3), 20); sphere('kepala', (.05, -.05, 2.5), .13, pu, seg=16)
-    sphere('dada', (.0, -.15, 2.2), .18, gr, (1.3, .6, 1.1), 16)
-    cone('paruh', (.08, -.18, 2.5), .03, 0, .14, B.mat('paruh', (.8, .75, .55), .4), 8, (math.radians(100), 0, 0))
+    br = B.noisy_mat('bulu_cokelat', (.16, .1, .05), (.3, .2, .1), 80, .7, .4); wt = B.mat('bulu_putih', (.95, .95, .93), .55)
+    gr = B.mat('perisai', (.0, .55, .32), .15, .7); pu = B.mat('mahkota_ungu', (.32, .14, .5), .2, .6)
+    body = lathe('badan', [(-.32, .0), (-.25, .1), (-.08, .19), (.1, .21), (.24, .17), (.33, .1), (.37, .0)], br, 24, .85)
+    body.location = (0, 0, 2.15); body.rotation_euler = (math.radians(-12), 0, 0); subsurf(body, 2)
+    sphere('kepala', (0, -.07, 2.58), .12, br, (.95, 1.05, 1), 24)
+    sphere('topi', (0, -.08, 2.64), .1, pu, (1, 1.1, .55), 24)
+    sh = lathe('perisai_dada', [(-.2, .0), (-.12, .14), (.05, .2), (.2, .13), (.28, .0)], gr, 24, .45); sh.location = (0, -.16, 2.28); sh.rotation_euler = (math.radians(-80), 0, 0); subsurf(sh, 2)
+    for sd in (-1, 1): sh_ = cone('perisai_sisi', (sd * .14, -.2, 2.2), .12, .0, .35, gr, 16, (math.radians(-20), sd * math.radians(25), 0)); subsurf(sh_)
+    cone('paruh', (0, -.2, 2.56), .028, 0, .13, B.mat('paruh', (.85, .78, .55), .35), 12, (math.radians(100), 0, 0))
+    for sd in (-1, 1): sphere('mata', (sd * .06, -.16, 2.61), .016, B.mat('mata', (.01, .01, .01), .1), seg=10)
     for sd in (-1, 1):
+        w = lathe('sayap', [(-.28, .0), (-.15, .09), (.1, .11), (.25, .05), (.3, .0)], br, 16, .3)
+        w.location = (sd * .2, .06, 2.15); w.rotation_euler = (math.radians(-20), sd * math.radians(8) + sd * .7 * abs(math.sin(T * 10)) * st_(.5, .7), 0); subsurf(w)
+        g = ez(st_(.1, .6))
         for k in range(2):
-            g = ez(st_(.1, .6)); tube('bulu', [(sd * .15, 0, 2.3), (sd * lerp(.25, .35 + k * .1, g), -.1, lerp(2.4, 2.8 + k * .1, g)), (sd * lerp(.3, .6 + k * .15, g), -.15, lerp(2.2, 3.1 + k * .1, g))], .02, wt, 6, .015)
-        sphere('sayap', (sd * .2, .05, 2.1), .2, br, (.4, .9, 1.4), 12).rotation_euler = (0, sd * .7 * abs(math.sin(T * 10)) * st_(.5, .7), 0)
-    tube('ekor', [(0, .1, 2), (0, .3, 1.6), (0, .35, 1.2)], .05, br, 8, .02)
+            pts = [(sd * .2, -.02, 2.32), (sd * lerp(.24, .38 + k * .12, g), -.06, lerp(2.42, 2.82 + k * .12, g)), (sd * lerp(.28, .62 + k * .16, g), -.1, lerp(2.3, 3.15 + k * .12, g)), (sd * lerp(.3, .78 + k * .18, g), -.12, lerp(2.2, 3.25 + k * .1, g))]
+            pl = tube('bulu', pts, .018, wt, 8, .03); pl.scale = (1, 1, 1)
+    tube('ekor', [(0, .25, 1.98), (0, .38, 1.7), (0, .42, 1.35)], .07, br, 10, .03)
+    for sd in (-1, 1): tube('kaki', [(sd * .06, 0, 1.95), (sd * .06, -.02, 1.84)], .015, B.mat('kaki', (.4, .3, .2), .6), 6)
     lm = B.noisy_mat('daun', (.03, .09, .02), (.1, .22, .05), 6, .6, .3)
     for i in range(40): sphere('latar', (rnd(-12, 12), rnd(6, 20), rnd(-2, 8)), rnd(1, 2.5), lm, seg=10)
     cam((1., -5.6, 2.6), (0, 0, 2.45), 42, (5.7, 2.))
@@ -895,8 +925,10 @@ def _():
     B.box('alas', (0, 0, .4), (1.4, 1.4, .8), B.mat('alas', (.1, .08, .07), .4))
     for (x, y) in ((-.7, -.7), (.7, -.7), (-.7, .7), (.7, .7)): B.cyl('kaca_tepi', (x, y, .8), (x, y, 3.3), .015, B.mat('besi', (.6, .6, .6), .3, 1.), 6)
     B.box('kaca', (0, 0, 2.05), (1.42, 1.42, 2.5), glass('vitrin', (.95, .97, 1)))
-    m = kain('jou-kota'); cone('jubah', (0, 0, 1.75), .55, .28, 1.9, m, 32)
-    sphere('bahu', (0, 0, 2.7), .3, m, (1.4, .9, .5), 20); sphere('kepala_patung', (0, 0, 3), .14, B.mat('kayu_patung', (.2, .12, .07), .5), seg=16)
+    m = kain('jou-kota')
+    rb = lathe('jubah', [(.8, .58), (.95, .56), (1.4, .46), (1.9, .36), (2.3, .32), (2.55, .37), (2.72, .36), (2.82, .22), (2.9, .07)], m, 32, .75); subsurf(rb)
+    for sd in (-1, 1): tube('lengan_jubah', [(sd * .36, 0, 2.62), (sd * .44, -.05, 2.2), (sd * .3, -.22, 1.85)], .11, m, 12, .09)
+    sphere('kepala_patung', (0, 0, 3.02), .13, B.mat('kayu_patung', (.2, .12, .07), .5), (.92, 1, 1.12), 24)
     crown((0, 0, 3.08), .18)
     B.area((0, -1, 5.5), (math.radians(15), 0, 0), 30 + 400 * ez(st_(0, .6)), (1, .9, .75), .6); B.point((-3, -3, 3), 20, (.6, .7, 1), 1)
     B.flat_world((.003, .003, .004), .1)
@@ -1025,7 +1057,7 @@ def _():
     skin = B.noisy_mat('kulit_pala', (.65, .6, .25), (.85, .78, .4), 12, .55, .2); mace = B.mat('fuli', (.65, .02, .02), .35)
     for i in range(12):
         p = (rnd(-2, 2), 6 + rnd(-2.6, -1.4), rnd(3.4, 5.5))
-        sphere('buah', p, .28, skin, (1, 1, 1.1), 18)
+        subsurf(sphere('buah', p, .28, skin, (1, 1, 1.18), 24)); B.cyl('tangkai_buah', (p[0], p[1], p[2] + .3), (p[0], p[1], p[2] + .5), .015, tm, 6)
         if T > .25 + (i % 6) * .1: sphere('fuli', (p[0], p[1] - .2, p[2]), .14, mace, (1, .6, 1.2), 12)
     cam((7, -10, 4.2), (0, 5, 4.6), 30, (15.6, 3.))
 
@@ -1093,7 +1125,10 @@ def _():
     B.flat_world((.08, .3, .42), 2.); B.sun(70, 0, 5, (.7, .95, 1), 3)
     terrain(80, 60, lambda x, y: -6 + math.sin(x * .5) * .3 + math.cos(y * .4) * .3, (.35, .33, .26), (.5, .48, .38))
     rm = B.noisy_mat('karat', (.12, .08, .05), (.3, .2, .12), 8, .8, 1.)
-    o = B.box('bangkai_kapal', (0, 14, -4.6), (4, 18, 3), rm, (math.radians(8), math.radians(-14), math.radians(25))); displace(o, .2, .8)
+    b0 = mark(); galleon((0, 0, 0), 0, 1., bare=True)
+    for o in set(bpy.data.objects) - b0:
+        if o.type == 'MESH': o.data.materials.clear(); o.data.materials.append(rm)
+    pivot(b0, (0, 0, 0), (math.radians(8), math.radians(-24), math.radians(95)), 2.6).location = (0, 15, -5.4)
     B.cyl('cerobong', (1, 12, -3), (1.6, 12.5, .4), .6, rm, 16); B.cyl('meriam', (-1, 6, -3), (-1.4, 3, -2.6), .2, rm, 12)
     cr = B.noisy_mat('koral', (.6, .25, .3), (.9, .55, .4), 8, .8, .8)
     for i in range(40): displace(sphere('koral', (rnd(-8, 8), rnd(4, 24), -5.6), rnd(.3, .9), cr, (1, 1, .7), 10), .2, .3)
@@ -1109,13 +1144,16 @@ def _():
 def _():
     sunset_sea(15, 120, 1., 1.4, .2, (.02, .08, .1), 4, (1, .85, .75))
     terrain(60, 40, lambda x, y: .3 + math.sin(x * .3) * .1 if y < 6 else -1, (.6, .55, .42), (.75, .68, .52))
-    tm = B.wood('batang', (.12, .07, .05), (.24, .15, .1), 6.); pk = B.noisy_mat('sakura', (.95, .7, .78), (1, .85, .9), 8, .6, .2)
+    tm = B.wood('batang', (.12, .07, .05), (.24, .15, .1), 6.); pk = B.noisy_mat('sakura', (.9, .5, .62), (1, .78, .86), 14, .6, .3)
     tube('batang', [(-1.5, 2, .3), (-1.3, 2, 2), (-1, 2, 3)], .25, tm, 12, .12)
     for i in range(8):
         a = i / 8 * TAU; tube('cabang', [(-1, 2, 2.8), (-1 + math.cos(a) * 1.4, 2 + math.sin(a) * 1.4, 3.6), (-1 + math.cos(a) * 2.6, 2 + math.sin(a) * 2.6, 3.8)], .09, tm, 8, .02)
-    for i in range(900):
-        a = rnd(0, TAU); r = 3 * rnd(0, 1) ** .5
-        sphere('bunga', (-1 + math.cos(a) * r, 2 + math.sin(a) * r, 3.4 + rnd(0, 1.4) * (1 - r / 3.6)), rnd(.07, .16), pk, seg=8)
+    for i in range(42):
+        a = rnd(0, TAU); r = 2.7 * rnd(0, 1) ** .5
+        clump('bunga', (-1 + math.cos(a) * r, 2 + math.sin(a) * r, 3.6 + rnd(0, 1.1) * (1 - r / 3.4)), rnd(.32, .55), pk, .75, .5)
+    for i in range(500):
+        a = rnd(0, TAU); r = 3.1 * rnd(0, 1) ** .5
+        sphere('bunga', (-1 + math.cos(a) * r, 2 + math.sin(a) * r, 3.3 + rnd(0, 1.5) * (1 - r / 3.6)), rnd(.04, .09), pk, seg=6)
     for i in range(220):
         q = (rnd(-4, 3), rnd(-1, 4), rnd(0, 1)); zz = 4.2 - ((q[2] + T * 1.5) % 1.2) / 1.2 * 3.9
         sphere('kelopak', (q[0] + .4 * math.sin(T * 6 + i), q[1], zz), .04, pk, (1, .7, .2), 6)

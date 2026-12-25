@@ -171,16 +171,42 @@ def terrain(size, res, fn, c1, c2, loc=(0, 0, 0), scale=6., bump=.5):
 def blob_island(loc, rx, ry, h, m, seed=0):
     def f(x, y):
         d = (x / rx) ** 2 + (y / ry) ** 2
-        n = math.sin(x * .9 + seed) * math.cos(y * .7 + seed * 2) * .25 + math.sin(x * 2.3 - y * 1.9) * .08
-        return max(-.4, h * (1 - d) * (1 + n))
-    return B.heightfield('pulau', max(rx, ry) * 2.4, 70, f, m, loc)
+        n = (math.sin(x * .9 + seed) * math.cos(y * .7 + seed * 2) * .22 + math.sin(x * 2.3 - y * 1.9) * .07
+             + math.sin(x * 5.1 + y * 4.3 + seed) * .025)
+        v = h * (1 - d) * (1 + n)
+        return max(-.4, v if v < h * .6 else h * .6 + (v - h * .6) * .7)
+    o = B.heightfield('pulau', max(rx, ry) * 2.4, 140, f, m, loc)
+    for p_ in o.data.polygons: p_.use_smooth = True
+    return o
 
 
 def leafy_tree(loc, height, crown, trunk_m, leaf_m, n=7):
-    B.cyl('batang', loc, (loc[0], loc[1], loc[2] + height), height * .035, trunk_m, 10)
+    x, y, z = loc; lean = (rnd(-.3, .3), rnd(-.3, .3))
+    tube('batang', [(x, y, z), (x + lean[0] * .3, y + lean[1] * .3, z + height * .45), (x + lean[0], y + lean[1], z + height)], height * .035, trunk_m, 10, height * .02)
     for i in range(n):
-        sphere('daun', (loc[0] + rnd(-crown, crown) * .6, loc[1] + rnd(-crown, crown) * .6, loc[2] + height + rnd(-crown * .4, crown * .3)),
-               crown * rnd(.45, .7), leaf_m, (1, 1, rnd(.6, .85)), 12)
+        a = rnd(0, TAU); rr = rnd(.2, .65) * crown
+        clump('daun', (x + lean[0] + math.cos(a) * rr, y + lean[1] + math.sin(a) * rr, z + height + rnd(-crown * .35, crown * .35)), crown * rnd(.45, .7), leaf_m, rnd(.6, .85))
+
+
+def subsurf(o, lv=1):
+    md = o.modifiers.new('halus', 'SUBSURF'); md.levels = lv; md.render_levels = lv; return o
+
+
+def lathe(name, prof, m, seg=24, sy=1.):
+    """benda putar dari profil (z, r)"""
+    bm = bmesh.new(); rings = []
+    for z, r in prof: rings.append([bm.verts.new((r * math.cos(k / seg * TAU), r * sy * math.sin(k / seg * TAU), z)) for k in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    bm.faces.new(rings[-1][::-1]); bm.faces.new(rings[0])
+    return mesh_from_bm(name, bm, m)
+
+
+def clump(name, loc, r, m, sq=.8, rough=.35):
+    """gumpalan daun organik: ikosfer tergeser noise"""
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=r)
+    o = mesh_from_bm(name, bm, m); o.location = loc; o.scale = (1, 1, sq)
+    displace(o, r * rough, r * .55); return o
 
 
 def displace(o, strength=.2, scale=1.5):
@@ -190,18 +216,27 @@ def displace(o, strength=.2, scale=1.5):
 
 
 def person(loc, rot=0, h=1.7, m=None, pose='stand', skin=None):
-    """sosok manusia sederhana (tampak sebagai siluet berkain saat cahaya dari belakang)"""
-    m = m or B.mat('kain_sosok', (.12, .08, .06), .8); s = h / 1.7; x, y, z = loc
-    c, n = math.cos(rot), math.sin(rot)
-    P = lambda dx, dy, dz: (x + dx * c - dy * n, y + dx * n + dy * c, z + dz * s)
-    sphere('kepala', P(0, 0, 1.58), .115 * s, skin or m, (1, 1, 1.12), 16)
-    cone('badan', P(0, 0, 1.12), .2 * s, .17 * s, .62 * s, m, 16)
-    cone('sarung', P(0, 0, .48), .24 * s, .19 * s, .7 * s, m, 16)
-    arm = {'stand': (.15, -.05), 'raise': (.15, 1.55), 'walk': (.25, -.25 + .5 * math.sin(T * 12 + x)), 'speak': (.6, .4 + .5 * math.sin(T * 9))}[pose] if isinstance(pose, str) else pose
+    """sosok manusia berkain: badan dan sarung dari profil putar yang dihaluskan, lengan bersendi, ikat kepala"""
+    m = m or B.noisy_mat('kain_sosok', (.1, .06, .045), (.2, .12, .08), 30, .85, .2)
+    sk = skin or B.mat('kulit', (.3, .17, .1), .55)
+    s_ = h / 1.7; x, y, z = loc; c, n = math.cos(rot), math.sin(rot)
+    P = lambda dx, dy, dz: (x + (dx * c - dy * n) * s_, y + (dx * n + dy * c) * s_, z + dz * s_)
+    body = lathe('badan', [(.0, .2), (.25, .2), (.6, .18), (.9, .155), (1.0, .16), (1.18, .19), (1.34, .205), (1.43, .16), (1.47, .07), (1.52, .05)], m, 20, .72)
+    body.location = P(0, 0, 0); body.rotation_euler = (0, 0, rot); body.scale = (s_, s_, s_); subsurf(body)
+    torus('ikat_pinggang', P(0, 0, .95), .165 * s_, .022 * s_, B.mat('selendang', (.45, .08, .05), .7), (0, 0, rot)).scale = (1, .74, 1)
+    sphere('kepala', P(0, 0, 1.62), .105 * s_, sk, (.92, 1, 1.12), 24)
+    hashv = int(abs(x * 7.3 + y * 3.1) * 10) % 3
+    if hashv: torus('destar', P(0, 0, 1.69), .1 * s_, .03 * s_, B.mat('destar', (.6, .45, .2) if hashv == 1 else (.08, .06, .05), .8), (0, 0, rot))
+    sw = math.sin(T * 12 + x)
     for sd in (-1, 1):
-        B.cyl('lengan', P(sd * .22 * s, 0, 1.38), P(sd * (.22 + arm[0] * .6) * s, arm[1] * .3 * s * sd if pose == 'walk' else 0, (1.38 - .62 + arm[1] * .62 + (0 if pose != 'raise' else .5)) * 1), .045 * s, skin or m, 8)
-    for sd in (-1, 1):
-        B.cyl('kaki', P(sd * .08 * s, 0, .14), P(sd * .08 * s, (.1 * sd if pose == 'walk' else 0), 0), .05 * s, skin or m, 8)
+        sh = (sd * .2, 0, 1.38)
+        if pose == 'raise': el, ha = (sd * .3, 0, 1.66), (sd * .3, .02, 1.95)
+        elif pose == 'walk': el, ha = (sd * .23, .12 * sw * sd, 1.1), (sd * .22, .24 * sw * sd, .87)
+        elif pose == 'speak' and sd > 0: el, ha = (.34, -.15, 1.18), (.42, -.36, 1.32 + .1 * math.sin(T * 9))
+        else: el, ha = (sd * .24, .02, 1.1), (sd * .22, .06, .85)
+        tube('lengan', [P(*sh), P(*el), P(*ha)], .048 * s_, m if pose != 'raise' else sk, 8, .036 * s_)
+        sphere('tangan', P(*ha), .04 * s_, sk, seg=10)
+        sphere('kaki', P(sd * .08, -.05, .03), .055 * s_, sk, (1, 1.6, .5), 10)
 
 
 def flag(loc, w, h, top, bot, wave=.18, pole=None):
@@ -248,31 +283,53 @@ def hut(loc, rot, w=2.4, d=2, h=1.5, stilt=1.1, sc=1.):
 
 
 def galleon(loc, rot, s=1.):
-    hw = B.wood('lambung', (.12, .06, .03), (.25, .14, .07), 4.); sm = B.noisy_mat('layar', (.75, .68, .55), (.88, .82, .7), 3, .95, .2)
+    """kapal layar Eropa abad ke-16: lambung lengkung halus, kastil buritan, tiga tiang dengan layar menggembung dan tali-temali"""
+    hw = B.wood('lambung', (.09, .05, .025), (.2, .11, .05), 4.); dk = B.wood('dek', (.3, .2, .1), (.45, .32, .18))
+    sm = B.noisy_mat('layar', (.72, .65, .52), (.88, .82, .7), 3, .95, .2); rope = B.mat('tali', (.08, .06, .04), .9)
     x0, y0, z0 = loc; c, n = math.cos(rot), math.sin(rot)
     P = lambda dx, dy, dz: Vector((x0 + (dx * c - dy * n) * s, y0 + (dx * n + dy * c) * s, z0 + dz * s))
-    bm = bmesh.new(); prof = [(-2.4, 1.4), (-2.2, 0), (-1.4, -.6), (0, -.7), (1.6, -.55), (2.5, .2), (3., 1.)]
-    rings = []
-    for (px, pz) in prof:
-        wdt = .75 * math.sin(math.pi * min(1, (px + 2.5) / 5.6)) + .15
-        rings.append([bm.verts.new((px, sy * wdt * (1 if pz > -.3 else .6), pz)) for sy in (-1, 1)])
-        rings[-1].append(bm.verts.new((px, 0, pz - .2)))
+    bm = bmesh.new(); rings = []; NS_, NA = 22, 12
+    for i in range(NS_ + 1):
+        t = i / NS_; px = -2.6 + 5.8 * t
+        w = .95 * math.sin(math.pi * min(1, .12 + t * .9)) ** .55 + .04
+        d = .75 * math.sin(math.pi * min(1, .05 + t * .95)) ** .5
+        sheer = .9 + .55 * (1 - t) ** 3 + .45 * t ** 4
+        ring = []
+        for k in range(NA + 1):
+            th = math.pi * k / NA
+            ring.append(bm.verts.new((px, w * math.cos(th) * (1 - .12 * math.sin(th)), sheer - (sheer + d) * math.sin(th) ** .8)))
+        rings.append(ring)
     for a, b in zip(rings, rings[1:]):
-        bm.faces.new((a[0], b[0], b[2], a[2])); bm.faces.new((a[2], b[2], b[1], a[1]))
+        for k in range(NA): bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    bm.faces.new(rings[0])
     o = mesh_from_bm('lambung', bm, hw); o.location = P(0, 0, 0); o.rotation_euler = (0, 0, rot); o.scale = (s, s, s)
-    o.modifiers.new('s', 'SOLIDIFY').thickness = .08
-    B.box('dek', P(.2, 0, .95), (5 * s, 1.5 * s, .08 * s), B.wood('dek', (.3, .2, .1), (.45, .32, .18)), (0, 0, rot))
-    B.box('buritan', P(-1.9, 0, 1.5), (1.1 * s, 1.5 * s, 1. * s), hw, (0, 0, rot))
-    for mx, mh in ((-1.2, 3.6), (.4, 4.4), (1.8, 3.2)):
-        B.cyl('tiang', P(mx, 0, .9), P(mx, 0, .9 + mh), .07 * s, hw, 8)
-        for f, wd in ((.38, 1.9), (.72, 1.4)):
-            bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=8, y_segments=8, size=.5)
-            for v in bm.verts:
+    o.modifiers.new('s', 'SOLIDIFY').thickness = .05; subsurf(o)
+    B.box('dek', P(.3, 0, .92), (4.6 * s, 1.55 * s, .06 * s), dk, (0, 0, rot))
+    B.box('kastil_buritan', P(-2.05, 0, 1.55), (1.25 * s, 1.5 * s, .9 * s), hw, (0, 0, rot))
+    B.box('kastil_atas', P(-2.25, 0, 2.15), (.85 * s, 1.2 * s, .4 * s), hw, (0, 0, rot))
+    B.box('kastil_haluan', P(2.15, 0, 1.25), (.9 * s, 1.05 * s, .5 * s), hw, (0, 0, rot))
+    win = emit_mat('jendela_kapal', (1, .7, .35), 4)
+    for k in range(4): B.box('jendela', P(-2.69, -.45 + k * .3, 1.6), (.03 * s, .14 * s, .2 * s), win, (0, 0, rot))
+    pm = B.mat('lubang_meriam', (.02, .015, .01), .8)
+    for sd in (-1, 1):
+        for k in range(6): B.box('meriam', P(-1.2 + k * .55, sd * .93, .55), (.16 * s, .04 * s, .14 * s), pm, (0, 0, rot))
+    tops = []
+    for mx, mh in ((-1.3, 3.4), (.35, 4.6), (1.8, 3.6)):
+        top = P(mx, 0, .9 + mh); tops.append(top); B.cyl('tiang', P(mx, 0, .9), top, .065 * s, hw, 10)
+        for f, wd, hh in ((.3, 2.1, .34), (.66, 1.55, .26)):
+            zc = .9 + mh * (f + hh / 2)
+            B.cyl('palang', P(mx, -wd / 2 - .1, zc + mh * hh / 2), P(mx, wd / 2 + .1, zc + mh * hh / 2), .03 * s, hw, 6)
+            g = bmesh.new(); bmesh.ops.create_grid(g, x_segments=12, y_segments=12, size=.5)
+            for v in g.verts:
                 u, vv = v.co.x, v.co.y
-                v.co = Vector((0, u * wd, vv * mh * .3)) + Vector((.25 * (1 - (2 * u) ** 2) * (1 - (2 * vv) ** 2 * .3), 0, 0))
-            so = mesh_from_bm('layar', bm, sm); so.location = P(mx + .05, 0, .9 + mh * f); so.rotation_euler = (0, 0, rot); so.scale = (s, s, s)
-    B.cyl('cucur', P(2.9, 0, 1.), P(4.2, 0, 1.9), .05 * s, hw, 6)
-    flag(P(.4, 0, 5.3), .7 * s, .4 * s, (.7, .1, .1), (.85, .75, .2), .05)
+                v.co = Vector((.32 * (1 - (2 * u) ** 2) * (1 - (2 * vv) ** 2 * .5), u * wd * (1 - .12 * (vv + .5)), vv * mh * hh))
+            so = mesh_from_bm('layar', g, sm); so.location = P(mx + .07, 0, zc); so.rotation_euler = (0, 0, rot); so.scale = (s, s, s)
+            so.modifiers.new('s', 'SOLIDIFY').thickness = .01
+        for sd in (-1, 1):
+            for k in (-.3, .3): B.cyl('tali', top, P(mx + k, sd * .95, 1.), .006 * s, rope, 4)
+    B.cyl('cucur', P(2.6, 0, 1.3), P(4.1, 0, 2.0), .05 * s, hw, 8)
+    B.cyl('tali', P(4.1, 0, 2.0), tops[2], .006 * s, rope, 4); B.cyl('tali', tops[2], tops[1], .006 * s, rope, 4); B.cyl('tali', tops[1], tops[0], .006 * s, rope, 4)
+    for t_ in tops[1:2]: flag(t_ + Vector((0, 0, .05)), .7 * s, .4 * s, (.7, .1, .1), (.85, .75, .2), .05)
 
 
 def kora(loc, rot, s=1., sail=(.75, .68, .52)):
@@ -307,19 +364,32 @@ def kora(loc, rot, s=1., sail=(.75, .68, .52)):
 
 
 def warplane(loc, rot, s=1., col=(.22, .26, .2)):
-    m = B.mat('pesawat', col, .45, .35); x0, y0, z0 = loc
-    o = cone('badan', (0, 0, 0), .34, .12, 4, m, 20); o.rotation_euler = (0, math.pi / 2, 0)
-    sphere('moncong', (2, 0, 0), .34, B.mat('mesin', (.15, .15, .15), .3, .8), (.4, 1, 1), 16)
-    B.box('sayap', (.4, 0, -.1), (1.1, 5.6, .09), m)
-    B.box('ekor', (-1.8, 0, 0), (.5, 1.8, .06), m); B.box('sirip', (-1.85, 0, .35), (.5, .05, .7), m)
-    sphere('kokpit', (.4, 0, .28), .22, glass('kaca', (.5, .6, .7), .05), (1.4, .9, .8), 16)
+    m = B.mat('pesawat', col, .45, .35); x0, y0, z0 = loc; made = mark()
+    body = lathe('badan', [(-2.3, .02), (-2.0, .12), (-1.0, .25), (.2, .34), (1.4, .36), (1.95, .33), (2.05, .2)], m, 20)
+    body.rotation_euler = (0, math.pi / 2, 0); subsurf(body)
+    sphere('moncong', (2.08, 0, 0), .2, B.mat('mesin', (.12, .12, .12), .3, .8), (.6, 1, 1), 16)
+    def wing(name, x, span, root, tip, th, z=0., vert=False):
+        g = bmesh.new(); vs = []
+        for sy in (-1, 1) if not vert else (1,):
+            pass
+        pts = [(x + root / 2, 0), (x - root / 2, 0), (x - tip / 2 - .1, span), (x + tip / 2 - .1, span)]
+        top = [g.verts.new((px, py, th / 2)) for px, py in pts]; bot = [g.verts.new((px, py, -th / 2)) for px, py in pts]
+        g.faces.new(top); g.faces.new(bot[::-1])
+        for k in range(4): g.faces.new((top[k], top[(k + 1) % 4], bot[(k + 1) % 4], bot[k]))
+        o = mesh_from_bm(name, g, m, False); o.location = (0, 0, z)
+        if vert: o.rotation_euler = (-math.pi / 2, 0, 0)
+        return o
     for sd in (-1, 1):
-        c_ = B.mat('bulatan', (.7, .05, .05), .5); cy = B.cyl('tanda', (.4, sd * 2, -.04), (.4, sd * 2, -.035), .3, c_, 24)
+        w = wing('sayap', .45, 2.9, 1.3, .6, .1, -.12); w.scale = (1, sd, 1)
+        t = wing('ekor', -1.85, 1., .55, .3, .06, .05); t.scale = (1, sd, 1)
+        B.cyl('tanda', (.35, sd * 2, -.06), (.35, sd * 2, -.055), .28, B.mat('bulatan', (.7, .05, .05), .5), 24)
+    wing('sirip', -1.9, .75, .6, .3, .06, .1, True)
+    sphere('kokpit', (.35, 0, .3), .2, glass('kaca', (.5, .6, .7), .05), (1.6, .85, .75), 16)
     for i in range(3):
-        b = B.box('baling', (2.15, 0, 0), (.04, .12, 1.4), B.mat('baling', (.05, .05, .05), .4), (i * TAU / 3, 0, 0))
-    par = [o for o in bpy.context.scene.objects if o.name.split('.')[0] in ('badan', 'moncong', 'sayap', 'ekor', 'sirip', 'kokpit', 'tanda', 'baling') and o.parent is None and 'pesawat_' not in o.name]
+        B.box('baling', (2.18, 0, 0), (.03, .1, 1.5), B.mat('baling', (.05, .05, .05), .4), (i * TAU / 3, 0, 0))
     e = bpy.data.objects.new('pesawat_root', None); bpy.context.collection.objects.link(e)
-    for p in par: p.parent = e; p.name = 'pesawat_' + p.name
+    for p_ in set(bpy.data.objects) - made - {e}:
+        if p_.parent is None: p_.parent = e
     e.location = loc; e.rotation_euler = rot; e.scale = (s, s, s)
     return e
 
@@ -428,9 +498,12 @@ def relief_map(lon0, lon1, lat0, lat1, width, hi=None, sea_c=(.02, .08, .14)):
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     if land(lo + dx * .12, la + dy * .12): cnt += 1
-            z = cnt / 9 * (.25 + .35 * abs(math.sin(lo * 3.1) * math.cos(la * 2.7))) * sc * .25 if cnt else -.05
-            row.append(bm.verts.new(((lo - lon0) * sc - width / 2, (la - lat0) * sc - (lat1 - lat0) * sc / 2, z)))
+            z = cnt / 9 * (.25 + .35 * abs(math.sin(lo * 3.1) * math.cos(la * 2.7)) + .08 * math.sin(lo * 9 + la * 7)) * sc * .25 if cnt else -.05
+            row.append(z)
         grid.append(row)
+    for _ in range(2):
+        grid = [[sum(grid[min(res_y, max(0, j + dj))][min(res_x, max(0, i + di))] for dj in (-1, 0, 1) for di in (-1, 0, 1)) / 9 for i in range(res_x + 1)] for j in range(res_y + 1)]
+    grid = [[bm.verts.new(((lon0 + (lon1 - lon0) * i / res_x - lon0) * sc - width / 2, (lat0 + (lat1 - lat0) * j / res_y - lat0) * sc - (lat1 - lat0) * sc / 2, grid[j][i])) for i in range(res_x + 1)] for j in range(res_y + 1)]
     for j in range(res_y):
         for i in range(res_x): bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
     lm = B.mat('daratan', (1, 1, 1), .85)
@@ -948,7 +1021,7 @@ def _():
     terrain(80, 60, lambda x, y: math.sin(x * .25) * .3, (.08, .1, .04), (.18, .18, .08))
     tm = B.wood('batang', (.15, .12, .09), (.3, .25, .18), 6.); lm = B.noisy_mat('daun', (.03, .1, .02), (.08, .2, .04), 6, .4, .3)
     B.cyl('batang', (0, 6, 0), (0, 6, 6), .3, tm, 14)
-    for i in range(18): sphere('tajuk', (rnd(-2.5, 2.5), 6 + rnd(-2.5, 2.5), rnd(3.5, 8)), rnd(1, 1.8), lm, (1, 1, .8), 14)
+    for i in range(18): clump('tajuk', (rnd(-2.5, 2.5), 6 + rnd(-2.5, 2.5), rnd(3.5, 8)), rnd(1, 1.8), lm, .8)
     skin = B.noisy_mat('kulit_pala', (.65, .6, .25), (.85, .78, .4), 12, .55, .2); mace = B.mat('fuli', (.65, .02, .02), .35)
     for i in range(12):
         p = (rnd(-2, 2), 6 + rnd(-2.6, -1.4), rnd(3.4, 5.5))
